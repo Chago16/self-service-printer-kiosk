@@ -39,9 +39,10 @@ summary when they arrive.
 ## Scan a document
 
 The Scan option uses Windows Image Acquisition (WIA) to capture a page from the
-connected scanner, then previews it as a temporary PDF in the kiosk. Scanned
-files are removed when the preview is closed. The Epson L3250 is supported when
-its Windows scanner driver is installed.
+connected scanner, then opens the same per-page pricing summary used for USB
+and Bluetooth documents. The scanned PDF is temporary and is removed when the
+summary is closed. The Epson L3250 is supported when its Windows scanner driver
+is installed.
 
 ## Test
 

@@ -21,7 +21,6 @@
   const state = {
     token: null,
     source: null,
-    path: null,
     name: "",
     pages: [],
     currentPage: 1,
@@ -233,9 +232,20 @@
   }
 
   async function open(path, name, source) {
+    return openSummary(name, source, () =>
+      kioskUI.callBridge("openPricingSummary", path, source),
+    );
+  }
+
+  async function openScanned(token, name) {
+    return openSummary(name, "scan", () =>
+      kioskUI.callBridge("openScannedPricingSummary", token),
+    );
+  }
+
+  async function openSummary(name, source, loadSummary) {
     const request = ++state.request;
     state.pageRender += 1;
-    state.path = path;
     state.name = name;
     state.source = source;
     state.token = null;
@@ -261,7 +271,7 @@
     }
 
     try {
-      const result = parseResult(await kioskUI.callBridge("openPricingSummary", path, source));
+      const result = parseResult(await loadSummary());
       if (request !== state.request) {
         if (result.token) {
           await kioskUI.callBridge("closePricingSummary", result.token);
@@ -317,8 +327,15 @@
     state.token = null;
     state.source = null;
     state.pages = [];
-    kioskUI.show(source === "bluetooth" ? "retrieval" : "usb-retrieval");
-    if (source === "bluetooth" && window.bluetoothUI) {
+    const screen = source === "scan"
+      ? "scan-retrieval"
+      : source === "bluetooth"
+        ? "retrieval"
+        : "usb-retrieval";
+    kioskUI.show(screen);
+    if (source === "scan" && window.scanUI) {
+      window.scanUI.show();
+    } else if (source === "bluetooth" && window.bluetoothUI) {
       window.bluetoothUI.show();
     }
   }
@@ -347,5 +364,5 @@
     void close();
   });
 
-  window.pricingSummary = { open };
+  window.pricingSummary = { open, openScanned };
 })();

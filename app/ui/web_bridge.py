@@ -56,6 +56,7 @@ class KioskBridge(QObject):
         self.pricing = PricingController(settings, self.transactions)
         self._preview_session: PDFPreviewSession | None = None
         self._preview_token: str | None = None
+        self._preview_source: str | None = None
         self._scan_worker: ScanWorker | None = None
         self._summary_pages = ()
         self._summary_source: str | None = None
@@ -108,6 +109,7 @@ class KioskBridge(QObject):
 
         self._preview_session = session
         self._preview_token = uuid.uuid4().hex
+        self._preview_source = "usb"
         return json.dumps(
             {
                 "token": self._preview_token,
@@ -130,24 +132,55 @@ class KioskBridge(QObject):
             else:
                 raise ValueError("This document source cannot open a pricing summary.")
 
-            if self.transactions.current is None:
-                self.selection.select(source)
-            result = self.pricing.analyze(session.pdf_path, document_path=document_path)
-            self._preview_session = session
-            self._preview_token = uuid.uuid4().hex
-            self._summary_pages = result.page_results
-            self._summary_source = source
-            self._summary_document_path = document_path
-            summary = self.pricing.quote(
-                self._summary_pages,
-                {page.page_number for page in self._summary_pages},
-                "color",
-            )
-            return self._serialize_pricing_summary(summary)
+            return self._build_pricing_summary(session, source, document_path)
         except (OSError, ValueError, PDFAnalysisError) as error:
             if session is not None:
                 session.close()
             return json.dumps({"error": str(error)})
+
+    @Slot(str, result=str)
+    def openScannedPricingSummary(self, preview_token: str) -> str:
+        if (
+            preview_token != self._preview_token
+            or self._preview_source != "scan"
+            or self._preview_session is None
+        ):
+            return json.dumps({"error": "The scanned document is no longer available."})
+
+        try:
+            return self._build_pricing_summary(
+                self._preview_session,
+                "scan",
+                self._preview_session.pdf_path,
+                preview_token,
+            )
+        except (OSError, ValueError, PDFAnalysisError) as error:
+            return json.dumps({"error": str(error)})
+
+    def _build_pricing_summary(
+        self,
+        session: PDFPreviewSession,
+        source: str,
+        document_path: Path,
+        token: str | None = None,
+    ) -> str:
+        if self.transactions.current is None:
+            self.selection.select(source)
+        result = self.pricing.analyze(session.pdf_path, document_path=document_path)
+        pages = result.page_results
+        summary = self.pricing.quote(
+            pages,
+            {page.page_number for page in pages},
+            "color",
+        )
+
+        self._preview_session = session
+        self._preview_token = token or uuid.uuid4().hex
+        self._preview_source = source
+        self._summary_pages = pages
+        self._summary_source = source
+        self._summary_document_path = document_path
+        return self._serialize_pricing_summary(summary)
 
     @Slot(str, str, str, int, str, str, result=str)
     def updatePricingSummaryOptions(
@@ -240,6 +273,7 @@ class KioskBridge(QObject):
 
         self._preview_session = session
         self._preview_token = uuid.uuid4().hex
+        self._preview_source = "scan"
         self.scanCompleted.emit(
             json.dumps(
                 {
@@ -268,6 +302,7 @@ class KioskBridge(QObject):
             self._preview_session.close()
         self._preview_session = None
         self._preview_token = None
+        self._preview_source = None
         self._summary_pages = ()
         self._summary_source = None
         self._summary_document_path = None
