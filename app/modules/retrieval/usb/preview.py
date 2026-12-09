@@ -22,8 +22,9 @@ class PDFPreviewSession:
         pdf_path: Path,
         temporary_directory: tempfile.TemporaryDirectory[str] | None = None,
     ) -> None:
+        self.pdf_path = Path(pdf_path)
         try:
-            self.document = fitz.open(str(pdf_path))
+            self.document = fitz.open(str(self.pdf_path))
         except (fitz.FileDataError, OSError, RuntimeError, ValueError) as error:
             raise DocumentPreviewError(f"Could not open document preview: {error}") from error
 

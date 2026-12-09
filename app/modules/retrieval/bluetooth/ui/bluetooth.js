@@ -21,6 +21,9 @@
       const paths = await kioskUI.callBridge("listBluetoothDocuments");
       const serializedPaths = JSON.stringify(paths);
       if (serializedPaths !== lastDocumentPaths) {
+        const previousPaths = lastDocumentPaths === null
+          ? null
+          : new Set(JSON.parse(lastDocumentPaths));
         lastDocumentPaths = serializedPaths;
         if (paths.length) {
           documentList.classList.remove("hidden");
@@ -29,6 +32,13 @@
           documentList.replaceChildren();
           documentList.classList.add("hidden");
           kioskUI.clearMessage();
+        }
+        if (previousPaths !== null) {
+          const newlyReceived = paths.filter((path) => !previousPaths.has(path));
+          if (newlyReceived.length > 0) {
+            const path = newlyReceived[0];
+            await window.pricingSummary.open(path, path.split(/[\\/]/).pop(), "bluetooth");
+          }
         }
       }
     } catch (error) {

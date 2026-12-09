@@ -30,9 +30,11 @@ python -m app.main
 
 The USB option detects Windows removable drives and lets users browse folders.
 It lists PDF, Word (`.doc`, `.docx`), OpenDocument (`.odt`), rich-text (`.rtf`),
-and plain-text (`.txt`) files. PDF is currently the only format supported by
-the pricing analyzer. PDF, DOC, and DOCX files can be previewed; DOC/DOCX
-previews use a local LibreOffice or Microsoft Word installation.
+and plain-text (`.txt`) files. Selecting a PDF, DOC, or DOCX opens the pricing
+summary with per-page color detection and print estimates. PDFs are analyzed
+directly; DOC/DOCX documents are converted using a local LibreOffice or
+Microsoft Word installation. Bluetooth-received documents open the same
+summary when they arrive.
 
 ## Test
 

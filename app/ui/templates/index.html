@@ -79,31 +79,81 @@
       <p class="usb-status" id="usb-status" role="status" aria-live="polite"></p>
       <div id="usb-document-list" class="document-list"></div>
     </section>
-  </main>
-  <dialog class="usb-preview-dialog" id="usb-preview-dialog" aria-labelledby="usb-preview-title">
-    <div class="usb-preview-shell">
-      <header class="usb-preview-header">
+    <section class="pricing-summary-screen hidden" id="pricing-summary" aria-labelledby="pricing-summary-title">
+      <header class="pricing-summary-header">
         <div>
-          <p class="usb-eyebrow">DOCUMENT PREVIEW</p>
-          <h2 id="usb-preview-title"></h2>
+          <p class="usb-eyebrow">PRINT ESTIMATE</p>
+          <h2 id="pricing-summary-title">Pricing Summary</h2>
+          <p id="pricing-document-name">Preparing document...</p>
         </div>
-        <button class="secondary-button" id="usb-preview-close" type="button">Close preview</button>
+        <button class="secondary-button" id="pricing-back-button" type="button">Back to files</button>
       </header>
-      <p class="usb-preview-status" id="usb-preview-status" role="status" aria-live="polite"></p>
-      <div class="usb-preview-stage">
-        <img class="usb-preview-image hidden" id="usb-preview-image" alt="">
+      <p class="pricing-status" id="pricing-status" role="status" aria-live="polite"></p>
+      <div class="pricing-summary-layout">
+        <section class="pricing-options" aria-labelledby="pricing-options-title">
+          <h3 id="pricing-options-title">Print options</h3>
+          <label for="pricing-page-mode">Pages</label>
+          <select id="pricing-page-mode">
+            <option value="all">All pages</option>
+            <option value="custom">Custom range</option>
+            <option value="current">Current page only</option>
+          </select>
+          <label class="hidden" id="pricing-page-range-wrap" for="pricing-page-range">
+            Page range
+            <input id="pricing-page-range" type="text" inputmode="text" placeholder="1-3, 5" autocomplete="off">
+          </label>
+          <label for="pricing-orientation">Layout</label>
+          <select id="pricing-orientation">
+            <option value="portrait">Portrait</option>
+            <option value="landscape">Landscape</option>
+          </select>
+          <label for="pricing-color-mode">Color mode</label>
+          <select id="pricing-color-mode">
+            <option value="color">Color (detected coverage)</option>
+            <option value="grayscale">Grayscale (₱2 per page)</option>
+          </select>
+          <p class="pricing-options-note">
+            Color prices use each page's detected coverage. Grayscale applies the black-only rate to selected pages.
+          </p>
+        </section>
+        <section class="pricing-preview" aria-label="Document page preview">
+          <div class="pricing-preview-toolbar">
+            <button class="secondary-button" id="pricing-previous" type="button">Previous</button>
+            <span id="pricing-page-indicator" aria-live="polite">Page 0 of 0</span>
+            <button class="secondary-button" id="pricing-next" type="button">Next</button>
+          </div>
+          <p class="pricing-preview-status" id="pricing-preview-status" role="status" aria-live="polite"></p>
+          <div class="pricing-preview-stage" id="pricing-preview-stage">
+            <img class="hidden" id="pricing-preview-image" alt="">
+          </div>
+          <div class="pricing-page-strip" id="pricing-page-strip" aria-label="Page detection and price details"></div>
+          <p class="pricing-page-note" id="pricing-page-note">
+            Black-only or grayscale pages cost ₱2.00. Color pages are priced from ₱3.00 to ₱7.00 based on detected color coverage.
+          </p>
+        </section>
+        <aside class="pricing-breakdown" aria-labelledby="pricing-breakdown-title">
+          <h3 id="pricing-breakdown-title">Estimate breakdown</h3>
+          <dl>
+            <div><dt>Active pages</dt><dd id="pricing-active-page-count">0</dd></div>
+            <div><dt>Black-only / grayscale</dt><dd id="pricing-black-page-count">0 pages</dd></div>
+            <div><dt>Colored</dt><dd id="pricing-color-page-count">0 pages</dd></div>
+            <div><dt>Black-only subtotal</dt><dd id="pricing-black-subtotal">₱0.00</dd></div>
+            <div><dt>Color subtotal</dt><dd id="pricing-color-subtotal">₱0.00</dd></div>
+          </dl>
+          <h4>Color price tiers</h4>
+          <div class="pricing-color-tiers" id="pricing-color-tiers"></div>
+          <div class="pricing-grand-total">
+            <span>Grand total</span>
+            <strong id="pricing-grand-total">₱0.00</strong>
+          </div>
+        </aside>
       </div>
-      <footer class="usb-preview-controls">
-        <button class="secondary-button" id="usb-preview-previous" type="button">Previous page</button>
-        <span id="usb-preview-page-label">Page 0 of 0</span>
-        <button class="secondary-button" id="usb-preview-next" type="button">Next page</button>
-        <button class="secondary-button hidden" id="usb-preview-analyze" type="button">Analyze PDF</button>
-      </footer>
-    </div>
-  </dialog>
+    </section>
+  </main>
   <script src="../assets/js/common.js"></script>
   <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
   <script src="../assets/js/webchannel.js"></script>
+  <script src="../../modules/pricing/ui/summary.js"></script>
   <script src="../../modules/retrieval/bluetooth/ui/bluetooth.js"></script>
   <script src="../../modules/retrieval/usb/ui/usb.js"></script>
   <script src="../assets/js/router.js"></script>
