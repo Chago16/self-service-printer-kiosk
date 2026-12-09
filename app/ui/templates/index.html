@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/kiosk.css">
+  <title>Printer Kiosk</title>
+</head>
+<body>
+  <main class="kiosk-shell" id="app" aria-live="polite">
+    <header class="kiosk-header">
+      <h1>Print Documents</h1>
+    </header>
+    <section class="selection-screen" id="selection">
+      <button class="source-button" data-source="usb">USB</button>
+      <button class="source-button" data-source="bluetooth">Bluetooth</button>
+      <button class="source-button" data-source="scan">Scan</button>
+    </section>
+    <section class="retrieval-screen hidden" id="retrieval">
+      <h2 id="retrieval-title">USB Documents</h2>
+      <div id="document-list" class="document-list"></div>
+      <button class="secondary-button" id="back-button">Back</button>
+    </section>
+  </main>
+  <script src="../assets/js/common.js"></script>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="../assets/js/webchannel.js"></script>
+  <script src="../assets/js/router.js"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+.kiosk-shell {
+  max-width: 1100px;
+  min-height: 100vh;
+  margin: auto;
+  padding: 32px;
+}
+
+.kiosk-header {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.source-button,
+.secondary-button,
+.document-button {
+  min-height: 72px;
+  border: 2px solid #315b7d;
+  border-radius: 12px;
+  background: #fff;
+  color: #172033;
+}
+
+.document-list {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0;
+}
+
+.document-button {
+  width: 100%;
+  padding: 16px;
+  text-align: left;
+}

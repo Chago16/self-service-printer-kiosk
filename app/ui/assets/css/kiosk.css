@@ -1,0 +1,28 @@
+.selection-screen {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.source-button {
+  min-height: 220px;
+  font-size: 28px;
+  font-weight: 700;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(23, 32, 51, 0.12);
+}
+
+.retrieval-screen {
+  min-height: 600px;
+  text-align: center;
+}
+
+.secondary-button {
+  min-width: 180px;
+  padding: 12px 24px;
+}
+
+@media (max-width: 700px) {
+  .selection-screen { grid-template-columns: 1fr; }
+  .source-button { min-height: 150px; }
+}

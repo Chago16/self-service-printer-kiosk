@@ -1,0 +1,13 @@
+usb:
+  enabled: true
+bluetooth:
+  enabled: false
+scanner:
+  enabled: false
+payment:
+  enabled: false
+  adapter: mock
+printer:
+  enabled: true
+  adapter: mock
+
