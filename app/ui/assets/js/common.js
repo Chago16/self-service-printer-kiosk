@@ -40,18 +40,10 @@ window.kioskUI = {
     paths.forEach((path) => {
       const button = document.createElement("button");
       button.className = "document-button";
-      button.textContent = path.split(/[\\/]/).pop();
+      const name = path.split(/[\\/]/).pop();
+      button.textContent = name;
       button.addEventListener("click", async () => {
-        try {
-          const result = await this.callBridge("analyzeDocument", path);
-          if (result.startsWith("ERROR:")) {
-            this.showMessage(result.slice(6));
-          } else {
-            this.showMessage(`Estimated total: ₱${result}`);
-          }
-        } catch (error) {
-          this.showMessage(error.message);
-        }
+        await window.pricingSummary.open(path, name, "bluetooth");
       });
       documentList.appendChild(button);
     });

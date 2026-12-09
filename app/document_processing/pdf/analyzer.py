@@ -63,6 +63,8 @@ def analyze_pdf(
                     color_coverage=coverage,
                     category=category.value,
                     price=price_for(coverage),
+                    page_width=document[page_index].rect.width,
+                    page_height=document[page_index].rect.height,
                 )
             )
         return results
