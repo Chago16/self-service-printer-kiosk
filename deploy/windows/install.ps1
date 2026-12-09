@@ -1,6 +1,10 @@
 $ErrorActionPreference = "Stop"
 
-$taskName = "SelfServicePrinterKiosk"
-$exePath = Join-Path $PSScriptRoot "..\..\dist\Kiosk\Kiosk.exe"
+$packagePath = Join-Path $PSScriptRoot "..\..\dist\Kiosk.msix"
 
-Write-Host "Package the application, then register $exePath with Windows Task Scheduler."
+if (-not (Test-Path $packagePath)) {
+    throw "Kiosk.msix was not found. Run scripts/build_windows.py first."
+}
+
+Add-AppxPackage -Path $packagePath
+Write-Host "Kiosk package installed. Configure kiosk-account startup to launch the app."

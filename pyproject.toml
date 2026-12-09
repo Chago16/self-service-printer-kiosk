@@ -17,6 +17,9 @@ dependencies = [
   "psutil>=5.9",
   "pyserial>=3.5",
   "bleak>=0.22",
+  "winrt-Windows.Devices.Bluetooth.Rfcomm>=3.2; sys_platform == 'win32'",
+  "winrt-Windows.Networking.Sockets>=3.2; sys_platform == 'win32'",
+  "winrt-Windows.Storage.Streams>=3.2; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]

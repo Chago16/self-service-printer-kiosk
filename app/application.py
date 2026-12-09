@@ -17,6 +17,7 @@ def create_application() -> QApplication:
     app.setApplicationName("Self-Service Printer Kiosk")
 
     window = KioskMainWindow(settings)
+    app.aboutToQuit.connect(window.bridge.stop)
     window.resize(1280, 800)
     if settings.fullscreen:
         window.showFullScreen()

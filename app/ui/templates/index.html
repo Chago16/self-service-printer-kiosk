@@ -20,13 +20,38 @@
     </section>
     <section class="retrieval-screen hidden" id="retrieval">
       <h2 id="retrieval-title">USB Documents</h2>
+      <section class="bluetooth-panel hidden" id="bluetooth-panel" aria-labelledby="bluetooth-heading">
+        <h3 id="bluetooth-heading">Send a PDF from Android or Windows</h3>
+        <ol>
+          <li>Turn on Bluetooth on your phone or computer.</li>
+          <li>
+            Android: choose the PDF, then tap <strong>Share &gt; Bluetooth</strong>.
+            Windows: right-click the PDF, then choose <strong>Send to &gt; Bluetooth device</strong>.
+          </li>
+          <li>Select this kiosk and approve the transfer. First-time pairing may need a one-time Windows confirmation.</li>
+          <li>Keep this screen open. The PDF will appear here when the transfer finishes.</li>
+        </ol>
+        <p>The kiosk listens automatically while the app is running. No Windows transfer window is needed.</p>
+        <p>Only PDF files are available for printing.</p>
+        <p class="bluetooth-destination">
+          Received files are saved in: <code id="bluetooth-destination">Loading folder...</code>
+        </p>
+        <div class="bluetooth-actions">
+          <button class="secondary-button hidden" id="retry-bluetooth-receiver">Retry Bluetooth receiver</button>
+        </div>
+        <p id="bluetooth-status" class="status-message" role="status" aria-live="polite">
+          Starting the Bluetooth receiver...
+        </p>
+      </section>
       <div id="document-list" class="document-list"></div>
+      <p id="status-message" class="status-message hidden" role="status" aria-live="polite"></p>
       <button class="secondary-button" id="back-button">Back</button>
     </section>
   </main>
   <script src="../assets/js/common.js"></script>
   <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
   <script src="../assets/js/webchannel.js"></script>
+  <script src="../../modules/retrieval/bluetooth/ui/bluetooth.js"></script>
   <script src="../assets/js/router.js"></script>
 </body>
 </html>

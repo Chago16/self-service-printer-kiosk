@@ -1,1 +1,74 @@
-// Bluetooth module assets are mounted by app/ui/templates/index.html.
+(() => {
+  const bluetoothPanel = document.querySelector("#bluetooth-panel");
+  const bluetoothStatus = document.querySelector("#bluetooth-status");
+  const bluetoothDestination = document.querySelector("#bluetooth-destination");
+  const retryButton = document.querySelector("#retry-bluetooth-receiver");
+  const documentList = document.querySelector("#document-list");
+  let pollTimer = null;
+  let pollInProgress = false;
+  let lastDocumentPaths = null;
+
+  async function updateBluetoothScreen() {
+    if (pollInProgress) {
+      return;
+    }
+    pollInProgress = true;
+
+    try {
+      bluetoothStatus.textContent = await kioskUI.callBridge("bluetoothStatus");
+      bluetoothDestination.textContent = await kioskUI.callBridge("bluetoothReceiveDirectory");
+      retryButton.classList.toggle("hidden", !bluetoothStatus.textContent.startsWith("Unavailable:"));
+      const paths = await kioskUI.callBridge("listBluetoothDocuments");
+      const serializedPaths = JSON.stringify(paths);
+      if (serializedPaths !== lastDocumentPaths) {
+        lastDocumentPaths = serializedPaths;
+        if (paths.length) {
+          documentList.classList.remove("hidden");
+          kioskUI.renderDocuments(paths);
+        } else {
+          documentList.replaceChildren();
+          documentList.classList.add("hidden");
+          kioskUI.clearMessage();
+        }
+      }
+    } catch (error) {
+      bluetoothStatus.textContent = error.message;
+      retryButton.classList.remove("hidden");
+    } finally {
+      pollInProgress = false;
+    }
+  }
+
+  retryButton.addEventListener("click", async () => {
+    retryButton.disabled = true;
+
+    try {
+      const result = await kioskUI.callBridge("restartBluetoothReceiver");
+      if (result.startsWith("ERROR:")) {
+        bluetoothStatus.textContent = result.slice(6);
+      } else {
+        bluetoothStatus.textContent = result;
+      }
+    } catch (error) {
+      bluetoothStatus.textContent = error.message;
+    } finally {
+      retryButton.disabled = false;
+    }
+  });
+
+  window.bluetoothUI = {
+    show() {
+      bluetoothPanel.classList.remove("hidden");
+      updateBluetoothScreen();
+      pollTimer = window.setInterval(updateBluetoothScreen, 1500);
+    },
+
+    hide() {
+      bluetoothPanel.classList.add("hidden");
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    },
+  };
+})();

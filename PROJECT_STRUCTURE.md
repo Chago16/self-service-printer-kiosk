@@ -106,7 +106,7 @@ Contains document retrieval implementations:
 | Folder | Purpose |
 |---|---|
 | `usb/` | Lists and retrieves files from USB storage. |
-| `bluetooth/` | Placeholder for Bluetooth discovery and transfer. |
+| `bluetooth/` | Windows Bluetooth OPP receiver, OBEX handling, and kiosk UI. |
 | `scan/` | Placeholder for scanner communication. |
 
 `models.py` defines a retrieved document. `service.py` contains shared retrieval behavior.
@@ -243,9 +243,10 @@ The `scripts/` folder contains maintenance utilities.
 
 The `deploy/` folder contains Windows deployment files.
 
-- `deploy/windows/install.ps1` provides kiosk installation automation.
+- `scripts/build_windows.py` builds the PyInstaller desktop app and packages it as an MSIX with Bluetooth RFCOMM capability.
+- `deploy/windows/Package.appxmanifest` declares the MSIX identity, full-trust desktop process, and Bluetooth OPP capability.
+- `deploy/windows/install.ps1` installs a signed MSIX package.
 - `deploy/windows/kiosk_task.xml` is a starting Windows Task Scheduler template.
-- `deploy/windows/kiosk.spec` is reserved for the PyInstaller specification.
 - `deploy/environment/kiosk.env.example` shows environment setting examples.
 
 ## Documentation
