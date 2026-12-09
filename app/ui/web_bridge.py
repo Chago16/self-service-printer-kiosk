@@ -90,6 +90,7 @@ class KioskBridge(QObject):
         self._selected_print_pages: tuple[int, ...] = ()
         self._print_orientation = "portrait"
         self._print_color_mode = "color"
+        self._cleanup_bluetooth_uploads_after_print = False
         self.channel.registerObject("kiosk", self)
         self.bluetooth.start()
 
@@ -453,6 +454,7 @@ class KioskBridge(QObject):
         completed = status.status in {"completed", "submitted"}
         if completed:
             self.transactions.transition(KioskState.COMPLETION)
+            self._cleanup_bluetooth_uploads_after_print = self._summary_source == "bluetooth"
         return json.dumps(
             {
                 "status": status.status,
@@ -467,6 +469,19 @@ class KioskBridge(QObject):
         transaction = self.transactions.current
         if transaction is None or transaction.state is not KioskState.COMPLETION:
             return json.dumps({"error": "The print job has not completed."})
+        if self._cleanup_bluetooth_uploads_after_print:
+            try:
+                self._cleanup_bluetooth_received_files()
+            except OSError as error:
+                logger.exception("Could not clean up Bluetooth files after printing")
+                return json.dumps(
+                    {
+                        "error": (
+                            "Printing finished, but Bluetooth received files could not "
+                            f"be removed: {error}"
+                        )
+                    }
+                )
         self.payment_service.reset()
         self._clear_payment_view()
         self.transactions.reset()
@@ -651,6 +666,28 @@ class KioskBridge(QObject):
         self._selected_print_pages = tuple(page.page_number for page in self._summary_pages)
         self._print_orientation = "portrait"
         self._print_color_mode = "color"
+
+    def _cleanup_bluetooth_received_files(self) -> None:
+        directory = self.settings.uploads_directory
+        if not directory.exists():
+            self._cleanup_bluetooth_uploads_after_print = False
+            return
+        files = tuple(
+            path
+            for path in directory.iterdir()
+            if path.is_file()
+            and not (path.name.startswith(".bluetooth-") and path.suffix == ".part")
+        )
+        self._close_document_preview()
+        failures = []
+        for path in files:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as error:
+                failures.append(f"{path.name}: {error}")
+        if failures:
+            raise OSError("; ".join(failures))
+        self._cleanup_bluetooth_uploads_after_print = False
 
     def _validate_bluetooth_document(self, path: Path) -> Path:
         root = self.settings.uploads_directory.resolve(strict=True)

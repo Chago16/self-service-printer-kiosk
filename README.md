@@ -51,6 +51,9 @@ to the configured Windows printer (the Windows default printer when
 `KIOSK_PRINTER_NAME` is unset). Page range, orientation, and grayscale choices
 from the pricing summary are applied to the print job. Set
 `KIOSK_PRINTER_ADAPTER=mock` for development without physical printing.
+After a Bluetooth print is submitted and the print screen is finished, completed
+files in the Bluetooth receive folder are removed. In-progress `.part` transfers
+are left untouched.
 
 ## Test
 
