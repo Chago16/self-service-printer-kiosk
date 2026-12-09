@@ -83,7 +83,11 @@
         return;
       }
       if (result.completed) {
-        setStatus(result.message || "Printing completed.", "success");
+        setStatus(
+          result.message ||
+            (result.status === "submitted" ? "Print job sent." : "Printing completed."),
+          "success",
+        );
         printButton.classList.add("hidden");
         finishButton.classList.remove("hidden");
         return;

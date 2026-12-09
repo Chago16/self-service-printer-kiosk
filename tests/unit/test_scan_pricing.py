@@ -6,6 +6,8 @@ from unittest.mock import patch
 import pymupdf as fitz
 
 from app.config.settings import KioskSettings
+from app.core.state_machine.states import KioskState
+from app.modules.printing.models import PrintOptions, PrintStatus
 from app.modules.retrieval.scan.service import ScannedDocument
 from app.ui.web_bridge import KioskBridge
 
@@ -28,6 +30,29 @@ def test_scanned_document_uses_pricing_summary_and_cleans_up(tmp_path: Path) -> 
 
         result = json.loads(scan_results[0])
         summary = result["summary"]
+        options = json.loads(
+            bridge.updatePricingSummaryOptions(
+                summary["token"],
+                "current",
+                "",
+                1,
+                "landscape",
+                "grayscale",
+            )
+        )
+        selected_pages = bridge._selected_print_pages
+        selected_orientation = bridge._print_orientation
+        selected_color_mode = bridge._print_color_mode
+        transaction = bridge.transactions.require_active()
+        transaction.document_path = pdf_path
+        bridge.transactions.transition(KioskState.PAYMENT)
+        bridge.transactions.transition(KioskState.PRINTING)
+        with patch.object(
+            bridge.printing,
+            "print_document",
+            return_value=PrintStatus(status="submitted", message="Print job sent."),
+        ) as print_document:
+            print_result = json.loads(bridge.printDocument())
         invalid = json.loads(bridge.renderDocumentPreviewPage("wrong-token", 0))
         rendered = json.loads(bridge.renderDocumentPreviewPage(summary["token"], 0))
         closed = json.loads(bridge.closePricingSummary(summary["token"]))
@@ -37,6 +62,15 @@ def test_scanned_document_uses_pricing_summary_and_cleans_up(tmp_path: Path) -> 
     assert summary["source"] == "scan"
     assert summary["page_count"] == 1
     assert summary["summary"]["grand_total"] == "2.00"
+    assert options["error"] is None
+    assert selected_pages == (1,)
+    assert selected_orientation == "landscape"
+    assert selected_color_mode == "grayscale"
+    assert print_result["completed"] is True
+    print_document.assert_called_once_with(
+        pdf_path,
+        PrintOptions(page_numbers=(1,), orientation="landscape", color_mode="grayscale"),
+    )
     assert invalid["error"] == "This preview is no longer active."
     assert rendered["error"] is None
     assert rendered["image"]

@@ -9,5 +9,5 @@ payment:
   adapter: mock
 printer:
   enabled: true
-  adapter: mock
+  adapter: windows
 
