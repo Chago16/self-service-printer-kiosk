@@ -9,7 +9,12 @@ from PySide6.QtWebChannel import QWebChannel
 from app.config.settings import KioskSettings
 from app.core.errors.exceptions import HardwareError
 from app.core.transaction.manager import TransactionManager
+from app.document_processing.pdf.analyzer import PDFAnalysisError
+from app.hardware.scanner.windows import WindowsWIAScanner
 from app.modules.pricing.controller import PricingController
+from app.modules.pricing.summary import PricingSummary, parse_page_range
+from app.modules.retrieval.bluetooth.service import BluetoothRetrievalService
+from app.modules.retrieval.scan.service import ScannedDocument, ScanRetrievalService
 from app.modules.retrieval.usb.preview import PDFPreviewSession, USBDocumentPreviewService
 from app.modules.retrieval.usb.service import USBRetrievalService
 from app.modules.selection.controller import SelectionController
@@ -51,6 +56,10 @@ class KioskBridge(QObject):
         self.pricing = PricingController(settings, self.transactions)
         self._preview_session: PDFPreviewSession | None = None
         self._preview_token: str | None = None
+        self._scan_worker: ScanWorker | None = None
+        self._summary_pages = ()
+        self._summary_source: str | None = None
+        self._summary_document_path: Path | None = None
         self.channel.registerObject("kiosk", self)
         self.bluetooth.start()
 
