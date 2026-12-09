@@ -5,7 +5,7 @@ bluetooth:
 scanner:
   enabled: false
 payment:
-  enabled: false
+  enabled: true
   adapter: mock
 printer:
   enabled: true

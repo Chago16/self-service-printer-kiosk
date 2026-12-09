@@ -1,6 +1,7 @@
 import json
 import logging
 import uuid
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, Signal, Slot
@@ -8,17 +9,26 @@ from PySide6.QtWebChannel import QWebChannel
 
 from app.config.settings import KioskSettings
 from app.core.errors.exceptions import HardwareError
+from app.core.state_machine.states import KioskState
 from app.core.transaction.manager import TransactionManager
 from app.document_processing.models import PageAnalysis
 from app.document_processing.pdf.analyzer import PDFAnalysisError
 from app.hardware.scanner.windows import WindowsWIAScanner
+from app.modules.payment.controller import PaymentController
+from app.modules.payment.hardware.factory import create_payment_hardware
+from app.modules.payment.models import PaymentEvent, PaymentEventType
+from app.modules.payment.service import PaymentService
 from app.modules.pricing.controller import PricingController
 from app.modules.pricing.summary import PricingSummary, parse_page_range
+from app.modules.printing.controller import PrintingController
+from app.modules.printing.hardware.factory import create_printer_hardware
+from app.modules.printing.service import PrintingService
 from app.modules.retrieval.bluetooth.service import BluetoothRetrievalService
 from app.modules.retrieval.scan.service import ScannedDocument, ScanRetrievalService
 from app.modules.retrieval.usb.preview import PDFPreviewSession, USBDocumentPreviewService
 from app.modules.retrieval.usb.service import USBRetrievalService
 from app.modules.selection.controller import SelectionController
+from app.services.idle_monitor import IdleMonitor
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +53,7 @@ class ScanWorker(QThread):
 
 class KioskBridge(QObject):
     scanCompleted = Signal(str)
+    paymentTimedOut = Signal(str)
 
     def __init__(self, settings: KioskSettings) -> None:
         super().__init__()
@@ -55,6 +66,17 @@ class KioskBridge(QObject):
         self.document_preview = USBDocumentPreviewService(self.usb, settings.max_document_bytes)
         self.bluetooth = BluetoothRetrievalService(settings)
         self.pricing = PricingController(settings, self.transactions)
+        self.payment_service = PaymentService(
+            create_payment_hardware(settings.payment_adapter)
+        )
+        self.payment = PaymentController(self.transactions, self.payment_service)
+        self.printing = PrintingController(
+            self.transactions,
+            PrintingService(create_printer_hardware(settings.printer_adapter)),
+        )
+        self.payment_idle_monitor = IdleMonitor(settings.idle_timeout_seconds)
+        self.payment_idle_monitor.idle.connect(self._on_payment_timeout)
+        self._payment_simulation_enabled = False
         self._preview_session: PDFPreviewSession | None = None
         self._preview_token: str | None = None
         self._scan_worker: ScanWorker | None = None
@@ -69,6 +91,13 @@ class KioskBridge(QObject):
 
     def stop(self) -> None:
         self.bluetooth.stop()
+        self.payment_idle_monitor.stop()
+        transaction = self.transactions.current
+        if transaction is not None and transaction.state is KioskState.PAYMENT:
+            try:
+                self.payment.cancel()
+            except (HardwareError, ValueError):
+                logger.exception("Could not abort payment during application shutdown")
         if self._scan_worker is not None and self._scan_worker.isRunning():
             self._scan_worker.wait(185000)
         self._close_document_preview()
@@ -121,6 +150,8 @@ class KioskBridge(QObject):
     def openPricingSummary(self, path_text: str, source: str) -> str:
         self._close_document_preview()
         session: PDFPreviewSession | None = None
+        transaction = None
+        moved_to_processing = False
         try:
             if source == "usb":
                 document_path = self.usb.validate_document(Path(path_text))
@@ -133,6 +164,12 @@ class KioskBridge(QObject):
 
             if self.transactions.current is None:
                 self.selection.select(source)
+            transaction = self.transactions.require_active()
+            if transaction.state is KioskState.RETRIEVAL:
+                self.transactions.transition(KioskState.PRICE_PROCESSING)
+                moved_to_processing = True
+            elif transaction.state is not KioskState.PRICE_PROCESSING:
+                raise ValueError("The transaction is not ready for pricing.")
             result = self.pricing.analyze(session.pdf_path, document_path=document_path)
             self._preview_session = session
             self._preview_token = uuid.uuid4().hex
@@ -148,6 +185,12 @@ class KioskBridge(QObject):
         except (OSError, ValueError, PDFAnalysisError) as error:
             if session is not None:
                 session.close()
+            if (
+                moved_to_processing
+                and transaction is not None
+                and transaction.state is KioskState.PRICE_PROCESSING
+            ):
+                self.transactions.transition(KioskState.RETRIEVAL)
             return json.dumps({"error": str(error)})
 
     @Slot(str, str, str, int, str, str, result=str)
@@ -212,6 +255,179 @@ class KioskBridge(QObject):
         return json.dumps({"closed": True, "error": None})
 
     @Slot(result=str)
+    def startPayment(self) -> str:
+        try:
+            event = self.payment.start()
+            self._payment_simulation_enabled = False
+            self.payment_idle_monitor.start()
+            return self._payment_response(event=event)
+        except (HardwareError, RuntimeError, ValueError) as error:
+            return json.dumps({"error": str(error)})
+
+    @Slot(result=str)
+    def paymentState(self) -> str:
+        transaction = self.transactions.current
+        if transaction is None or transaction.state is not KioskState.PAYMENT:
+            return json.dumps({"active": False, "events": []})
+        try:
+            events = self.payment.poll_events()
+        except (HardwareError, RuntimeError, ValueError) as error:
+            return json.dumps({"active": True, "error": str(error), "events": []})
+
+        for event in events:
+            if event.event_type is PaymentEventType.CASH_INSERTED:
+                self.payment_idle_monitor.reset()
+            elif event.event_type is PaymentEventType.EJECTED:
+                if event.returned_amount > 0:
+                    self.payment_idle_monitor.reset()
+                else:
+                    self._clear_payment_view()
+                    return json.dumps(
+                        {
+                            "active": False,
+                            "cancelled": True,
+                            "events": [self._payment_event_payload(item) for item in events],
+                        }
+                    )
+
+        transaction = self.transactions.current
+        if transaction is None:
+            return json.dumps(
+                {
+                    "active": False,
+                    "cancelled": True,
+                    "events": [self._payment_event_payload(item) for item in events],
+                }
+            )
+        return self._payment_response(events=events)
+
+    @Slot(bool, result=str)
+    def setMockCashEnabled(self, enabled: bool) -> str:
+        if not self.payment_service.supports_simulation:
+            return json.dumps({"error": "Cash simulation is not available for this adapter."})
+        transaction = self.transactions.current
+        if transaction is None or transaction.state is not KioskState.PAYMENT:
+            return json.dumps({"error": "There is no active payment session."})
+        self._payment_simulation_enabled = enabled
+        self.payment_idle_monitor.reset()
+        return self._payment_response()
+
+    @Slot(str, result=str)
+    def insertMockCash(self, denomination_text: str) -> str:
+        if not self._payment_simulation_enabled:
+            return json.dumps({"error": "Enable test cash controls before simulating a deposit."})
+        try:
+            denomination = Decimal(denomination_text)
+            event = self.payment.insert_cash(denomination)
+            self.payment_idle_monitor.reset()
+            return self._payment_response(event=event)
+        except (InvalidOperation, HardwareError, RuntimeError, ValueError) as error:
+            return json.dumps({"error": str(error)})
+
+    @Slot(result=str)
+    def triggerPaymentEject(self) -> str:
+        try:
+            event = self.payment.eject()
+        except (HardwareError, RuntimeError, ValueError) as error:
+            return json.dumps({"error": str(error)})
+
+        if event.returned_amount > 0:
+            self.payment_idle_monitor.reset()
+            return self._payment_response(event=event)
+
+        self._clear_payment_view()
+        return json.dumps(
+            {
+                "active": False,
+                "cancelled": True,
+                "event": self._payment_event_payload(event),
+            }
+        )
+
+    @Slot(result=str)
+    def retryPayment(self) -> str:
+        try:
+            event = self.payment.start()
+            self._payment_simulation_enabled = False
+            self.payment_idle_monitor.start()
+            return self._payment_response(event=event)
+        except (HardwareError, RuntimeError, ValueError) as error:
+            return json.dumps({"error": str(error)})
+
+    @Slot(result=str)
+    def cancelPaymentTransaction(self) -> str:
+        try:
+            event = self.payment.cancel()
+        except (HardwareError, RuntimeError, ValueError) as error:
+            return json.dumps({"error": str(error)})
+        self._clear_payment_view()
+        return json.dumps(
+            {
+                "active": False,
+                "cancelled": True,
+                "event": self._payment_event_payload(event),
+            }
+        )
+
+    @Slot(result=str)
+    def confirmPayment(self) -> str:
+        try:
+            event = self.payment.confirm()
+        except (HardwareError, RuntimeError, ValueError) as error:
+            return json.dumps({"error": str(error)})
+        self.payment_idle_monitor.stop()
+        self._payment_simulation_enabled = False
+        return json.dumps(
+            {
+                "confirmed": True,
+                "event": self._payment_event_payload(event),
+                "preview_token": self._preview_token,
+                "page_count": self._preview_session.page_count if self._preview_session else 0,
+                "document_name": (
+                    self._summary_document_path.name
+                    if self._summary_document_path is not None
+                    else "Document"
+                ),
+                "amount_due": f"{self.transactions.require_active().amount_due:.2f}",
+                "amount_received": (
+                    f"{self.transactions.require_active().amount_received:.2f}"
+                ),
+            }
+        )
+
+    @Slot(result=str)
+    def printDocument(self) -> str:
+        transaction = self.transactions.current
+        if transaction is None or transaction.state is not KioskState.PRINTING:
+            return json.dumps({"error": "Payment must be confirmed before printing."})
+        if transaction.document_path is None:
+            return json.dumps({"error": "The transaction has no document to print."})
+        try:
+            status = self.printing.print_document(transaction.document_path)
+        except (HardwareError, OSError, RuntimeError, ValueError) as error:
+            return json.dumps({"error": str(error)})
+        if status.status == "completed":
+            self.transactions.transition(KioskState.COMPLETION)
+        return json.dumps(
+            {
+                "status": status.status,
+                "progress": status.progress,
+                "message": status.message,
+                "completed": status.status == "completed",
+            }
+        )
+
+    @Slot(result=str)
+    def finishTransaction(self) -> str:
+        transaction = self.transactions.current
+        if transaction is None or transaction.state is not KioskState.COMPLETION:
+            return json.dumps({"error": "The print job has not completed."})
+        self.payment_service.reset()
+        self._clear_payment_view()
+        self.transactions.reset()
+        return json.dumps({"finished": True})
+
+    @Slot(result=str)
     def startDocumentScan(self) -> str:
         if self._scan_worker is not None and self._scan_worker.isRunning():
             return json.dumps({"started": False, "error": "A scan is already in progress."})
@@ -228,13 +444,21 @@ class KioskBridge(QObject):
     @Slot(object)
     def _on_scan_completed(self, scanned_document: ScannedDocument) -> None:
         session: PDFPreviewSession | None = None
+        transaction = self.transactions.current
+        moved_to_processing = False
         try:
             session = PDFPreviewSession(
                 scanned_document.pdf_path,
                 scanned_document.temporary_directory,
             )
-            if self.transactions.current is None:
+            if transaction is None:
                 self.selection.select("scan")
+                transaction = self.transactions.require_active()
+            if transaction.state is KioskState.RETRIEVAL:
+                self.transactions.transition(KioskState.PRICE_PROCESSING)
+                moved_to_processing = True
+            elif transaction.state is not KioskState.PRICE_PROCESSING:
+                raise ValueError("The transaction is not ready for scan pricing.")
             result = self.pricing.analyze(session.pdf_path, document_path=session.pdf_path)
             self._preview_session = session
             self._preview_token = uuid.uuid4().hex
@@ -254,6 +478,12 @@ class KioskBridge(QObject):
                 session.close()
             else:
                 scanned_document.temporary_directory.cleanup()
+            if (
+                moved_to_processing
+                and transaction is not None
+                and transaction.state is KioskState.PRICE_PROCESSING
+            ):
+                self.transactions.transition(KioskState.RETRIEVAL)
             self.scanCompleted.emit(json.dumps({"summary": None, "error": str(error)}))
             return
         self.scanCompleted.emit(
@@ -277,6 +507,84 @@ class KioskBridge(QObject):
         self._scan_worker = None
         if worker is not None:
             worker.deleteLater()
+
+    def _payment_response(
+        self,
+        event: PaymentEvent | None = None,
+        events: list[PaymentEvent] | None = None,
+    ) -> str:
+        transaction = self.transactions.require_active()
+        snapshot = self.payment.snapshot()
+        return json.dumps(
+            {
+                "active": transaction.state is KioskState.PAYMENT,
+                "required_amount": f"{snapshot.required_amount:.2f}",
+                "amount_inserted": f"{snapshot.amount_inserted:.2f}",
+                "remaining_amount": f"{snapshot.remaining_amount:.2f}",
+                "status": snapshot.status,
+                "ready_to_confirm": snapshot.ready_to_confirm,
+                "overpaid": snapshot.overpaid,
+                "simulation_available": self.payment_service.supports_simulation,
+                "simulation_enabled": self._payment_simulation_enabled,
+                "event": self._payment_event_payload(event) if event is not None else None,
+                "events": [self._payment_event_payload(item) for item in events or []],
+            }
+        )
+
+    @staticmethod
+    def _payment_event_payload(event: PaymentEvent) -> dict[str, str]:
+        return {
+            "type": event.event_type.value,
+            "status": event.status,
+            "amount_received": f"{event.amount_received:.2f}",
+            "amount": f"{event.amount:.2f}",
+            "returned_amount": f"{event.returned_amount:.2f}",
+            "message": event.message,
+        }
+
+    def _clear_payment_view(self) -> None:
+        self.payment_idle_monitor.stop()
+        self._payment_simulation_enabled = False
+        self._close_document_preview()
+
+    def _on_payment_timeout(self) -> None:
+        transaction = self.transactions.current
+        if (
+            transaction is None
+            or transaction.state not in {KioskState.PAYMENT, KioskState.PRICE_PROCESSING}
+            or transaction.payment_status not in {"collecting", "ready", "ejected"}
+        ):
+            return
+        try:
+            event = self.payment.cancel()
+        except (HardwareError, RuntimeError, ValueError) as error:
+            logger.exception("Could not return payment after inactivity timeout")
+            self.paymentTimedOut.emit(
+                json.dumps(
+                    {
+                        "returned_amount": "0.00",
+                        "error": (
+                            "Payment timed out, but cash return could not be confirmed. "
+                            f"Please ask kiosk staff. Details: {error}"
+                        ),
+                    }
+                )
+            )
+            return
+
+        self._clear_payment_view()
+        self.paymentTimedOut.emit(
+            json.dumps(
+                {
+                    "returned_amount": f"{event.returned_amount:.2f}",
+                    "message": (
+                        f"Payment timed out. ₱{event.returned_amount:.2f} was returned."
+                        if event.returned_amount > 0
+                        else "Payment timed out and the transaction was cancelled."
+                    ),
+                }
+            )
+        )
 
     def _close_document_preview(self) -> None:
         if self._preview_session is not None:

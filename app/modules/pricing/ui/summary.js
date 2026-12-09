@@ -18,6 +18,7 @@
   const previousButton = document.querySelector("#pricing-previous");
   const nextButton = document.querySelector("#pricing-next");
   const pageStrip = document.querySelector("#pricing-page-strip");
+  const continueButton = document.querySelector("#pricing-continue-payment");
   const state = {
     token: null,
     source: null,
@@ -124,6 +125,7 @@
     renderBreakdown(result.summary);
     renderPageStrip();
     updatePageIndicator();
+    continueButton.disabled = result.summary.total_active_pages < 1;
     setStatus(
       `${result.summary.total_active_pages} active ${result.summary.total_active_pages === 1 ? "page" : "pages"} · Estimated total ${formatPrice(result.summary.grand_total)}`,
       "success",
@@ -207,6 +209,7 @@
         return;
       }
       if (result.error) {
+        continueButton.disabled = true;
         setStatus(result.error, "error");
         return;
       }
@@ -214,6 +217,7 @@
       await renderCurrentPage();
     } catch (error) {
       if (request === state.request) {
+        continueButton.disabled = true;
         setStatus(`Unable to update the estimate: ${String(error)}`, "error");
       }
     }
@@ -248,6 +252,7 @@
     orientationSelect.value = state.orientation;
     colorModeSelect.value = state.colorMode;
     pageRangeWrap.classList.add("hidden");
+    continueButton.disabled = true;
     documentName.textContent = name;
     document.querySelector("#pricing-back-button").textContent =
       source === "scan" ? "Back to scanner" : "Back to files";
@@ -287,6 +292,23 @@
       if (request === state.request) {
         setStatus(`Unable to prepare this document: ${String(error)}`, "error");
       }
+    }
+  }
+
+  async function continueToPayment() {
+    continueButton.disabled = true;
+    setStatus("Starting your payment session...", "loading");
+    try {
+      const result = parseResult(await kioskUI.callBridge("startPayment"));
+      if (result.error) {
+        setStatus(result.error, "error");
+        continueButton.disabled = false;
+        return;
+      }
+      window.paymentUI.show(result);
+    } catch (error) {
+      setStatus(`Unable to start payment: ${String(error)}`, "error");
+      continueButton.disabled = false;
     }
   }
 
@@ -389,6 +411,9 @@
   });
   document.querySelector("#pricing-back-button").addEventListener("click", () => {
     void close();
+  });
+  continueButton.addEventListener("click", () => {
+    void continueToPayment();
   });
 
   window.pricingSummary = { open, openResult };

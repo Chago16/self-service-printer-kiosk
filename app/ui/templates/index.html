@@ -17,6 +17,7 @@
       <button class="source-button" data-source="usb">USB</button>
       <button class="source-button" data-source="bluetooth">Bluetooth</button>
       <button class="source-button" data-source="scan">Scan</button>
+      <p class="selection-status hidden" id="selection-status" role="status" aria-live="polite"></p>
     </section>
     <section class="retrieval-screen hidden" id="retrieval">
       <h2 id="retrieval-title">USB Documents</h2>
@@ -163,7 +164,103 @@
             <span>Grand total</span>
             <strong id="pricing-grand-total">₱0.00</strong>
           </div>
+          <button class="payment-primary-button" id="pricing-continue-payment" type="button" disabled>
+            Continue to Payment
+          </button>
         </aside>
+      </div>
+    </section>
+    <section class="payment-screen hidden" id="payment-screen" aria-labelledby="payment-title">
+      <header class="payment-header">
+        <div>
+          <p class="usb-eyebrow">PAYMENT</p>
+          <h2 id="payment-title">Insert payment</h2>
+        </div>
+      </header>
+      <div class="payment-amounts">
+        <div class="payment-amount-card">
+          <span>Required Amount</span>
+          <strong id="payment-required-amount">₱0.00</strong>
+        </div>
+        <div class="payment-amount-card">
+          <span>Amount Inserted</span>
+          <strong id="payment-inserted-amount">₱0.00</strong>
+        </div>
+        <div class="payment-amount-card payment-remaining-card" id="payment-remaining-card">
+          <span id="payment-remaining-label">Remaining</span>
+          <strong id="payment-remaining-amount">₱0.00</strong>
+        </div>
+      </div>
+      <p class="payment-status" id="payment-status" role="status" aria-live="polite">
+        Insert the required amount to continue.
+      </p>
+      <p class="payment-no-change-warning">
+        Insert the exact amount only — this machine does not give change.
+      </p>
+      <p class="payment-overpayment-warning hidden" id="payment-overpayment-warning">
+        Extra funds are non-refundable after confirmation. Press the physical Eject button or Enter before confirming to return all inserted cash.
+      </p>
+      <p class="payment-confirmation-warning">
+        Once you select <strong>Confirm &amp; Print</strong>, payment is final and money cannot be returned.
+      </p>
+      <p class="payment-eject-instructions">
+        To return inserted cash or cancel before inserting cash, press the physical Eject trigger. Enter is the temporary keyboard simulation.
+      </p>
+      <section class="payment-simulation hidden" id="payment-simulation-panel" aria-label="Development cash simulation">
+        <label class="payment-simulation-toggle" for="payment-simulation-toggle">
+          <input id="payment-simulation-toggle" type="checkbox">
+          Enable development cash simulation (mock adapter)
+        </label>
+        <div class="payment-cash-controls hidden" id="payment-cash-controls">
+          <span>Simulate cash inserted:</span>
+          <div class="payment-denominations">
+            <button type="button" data-denomination="1">₱1</button>
+            <button type="button" data-denomination="5">₱5</button>
+            <button type="button" data-denomination="10">₱10</button>
+            <button type="button" data-denomination="20">₱20</button>
+            <button type="button" data-denomination="50">₱50</button>
+            <button type="button" data-denomination="100">₱100</button>
+            <button type="button" data-denomination="200">₱200</button>
+            <button type="button" data-denomination="500">₱500</button>
+            <button type="button" data-denomination="1000">₱1000</button>
+          </div>
+        </div>
+      </section>
+      <button class="payment-primary-button" id="payment-confirm-button" type="button" disabled>
+        Confirm &amp; Print
+      </button>
+    </section>
+    <dialog class="payment-eject-dialog" id="payment-eject-dialog" aria-labelledby="payment-eject-title">
+      <div class="payment-eject-content">
+        <h2 id="payment-eject-title">Payment returned</h2>
+        <p id="payment-eject-message"></p>
+        <div class="payment-eject-actions">
+          <button class="secondary-button" id="payment-retry-button" type="button">Retry Payment</button>
+          <button class="payment-cancel-button" id="payment-cancel-button" type="button">Cancel Transaction</button>
+        </div>
+      </div>
+    </dialog>
+    <section class="printing-screen hidden" id="printing-screen" aria-labelledby="printing-title">
+      <header class="printing-header">
+        <div>
+          <p class="usb-eyebrow">PRINT PREVIEW</p>
+          <h2 id="printing-title">Payment confirmed</h2>
+          <p id="printing-document-name"></p>
+        </div>
+      </header>
+      <p class="printing-payment-detail" id="printing-payment-detail"></p>
+      <div class="printing-preview-toolbar">
+        <button class="secondary-button" id="printing-previous-button" type="button">Previous</button>
+        <span id="printing-page-indicator" aria-live="polite">Page 0 of 0</span>
+        <button class="secondary-button" id="printing-next-button" type="button">Next</button>
+      </div>
+      <p class="printing-status" id="printing-status" role="status" aria-live="polite"></p>
+      <div class="printing-preview-stage">
+        <img class="hidden" id="printing-preview-image" alt="">
+      </div>
+      <div class="printing-actions">
+        <button class="payment-primary-button" id="printing-start-button" type="button">Print Document</button>
+        <button class="payment-primary-button hidden" id="printing-finish-button" type="button">Finish</button>
       </div>
     </section>
   </main>
@@ -174,6 +271,8 @@
   <script src="../../modules/retrieval/bluetooth/ui/bluetooth.js"></script>
   <script src="../../modules/retrieval/scan/ui/scan.js"></script>
   <script src="../../modules/retrieval/usb/ui/usb.js"></script>
+  <script src="../../modules/payment/ui/payment.js"></script>
+  <script src="../../modules/printing/ui/printing.js"></script>
   <script src="../assets/js/router.js"></script>
 </body>
 </html>

@@ -16,3 +16,6 @@ class IdleMonitor(QObject):
 
     def reset(self) -> None:
         self.timer.start()
+
+    def stop(self) -> None:
+        self.timer.stop()
