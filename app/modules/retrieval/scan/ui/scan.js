@@ -13,7 +13,6 @@
     window.kioskUI.show("selection");
     reset();
   });
-
   function setStatus(message, type = "info") {
     status.textContent = message;
     status.className = `scan-status ${type}`;

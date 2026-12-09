@@ -22,7 +22,6 @@
   const state = {
     token: null,
     source: null,
-    path: null,
     name: "",
     pages: [],
     currentPage: 1,
@@ -236,9 +235,9 @@
     }
   }
 
-  function prepareSummary(name, source, path = null) {
+  function prepareSummary(name, source) {
+    const request = ++state.request;
     state.pageRender += 1;
-    state.path = path;
     state.name = name;
     state.source = source;
     state.token = null;
@@ -265,14 +264,16 @@
     if (window.bluetoothUI) {
       window.bluetoothUI.hide();
     }
+    return request;
   }
 
   async function open(path, name, source) {
-    const request = ++state.request;
-    prepareSummary(name, source, path);
+    const request = prepareSummary(name, source);
 
     try {
-      const result = parseResult(await kioskUI.callBridge("openPricingSummary", path, source));
+      const result = parseResult(
+        await kioskUI.callBridge("openPricingSummary", path, source),
+      );
       if (request !== state.request) {
         if (result.token) {
           await kioskUI.callBridge("closePricingSummary", result.token);
@@ -313,9 +314,11 @@
   }
 
   async function openResult(result) {
-    const request = ++state.request;
+    const request = prepareSummary(
+      result && result.document_name ? result.document_name : "Scanned document",
+      "scan",
+    );
     const name = result && result.document_name ? result.document_name : "Scanned document";
-    prepareSummary(name, "scan", result ? result.document_path : null);
     if (
       !result ||
       result.error ||

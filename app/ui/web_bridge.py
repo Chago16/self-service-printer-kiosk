@@ -79,6 +79,7 @@ class KioskBridge(QObject):
         self._payment_simulation_enabled = False
         self._preview_session: PDFPreviewSession | None = None
         self._preview_token: str | None = None
+        self._preview_source: str | None = None
         self._scan_worker: ScanWorker | None = None
         self._summary_pages: tuple[PageAnalysis, ...] = ()
         self._summary_source: str | None = None
@@ -138,6 +139,7 @@ class KioskBridge(QObject):
 
         self._preview_session = session
         self._preview_token = uuid.uuid4().hex
+        self._preview_source = "usb"
         return json.dumps(
             {
                 "token": self._preview_token,
@@ -192,6 +194,30 @@ class KioskBridge(QObject):
             ):
                 self.transactions.transition(KioskState.RETRIEVAL)
             return json.dumps({"error": str(error)})
+
+    def _build_pricing_summary(
+        self,
+        session: PDFPreviewSession,
+        source: str,
+        document_path: Path,
+    ) -> str:
+        if self.transactions.current is None:
+            self.selection.select(source)
+        result = self.pricing.analyze(session.pdf_path, document_path=document_path)
+        pages = result.page_results
+        summary = self.pricing.quote(
+            pages,
+            {page.page_number for page in pages},
+            "color",
+        )
+
+        self._preview_session = session
+        self._preview_token = uuid.uuid4().hex
+        self._preview_source = source
+        self._summary_pages = pages
+        self._summary_source = source
+        self._summary_document_path = document_path
+        return self._serialize_pricing_summary(summary)
 
     @Slot(str, str, str, int, str, str, result=str)
     def updatePricingSummaryOptions(
@@ -462,6 +488,7 @@ class KioskBridge(QObject):
             result = self.pricing.analyze(session.pdf_path, document_path=session.pdf_path)
             self._preview_session = session
             self._preview_token = uuid.uuid4().hex
+            self._preview_source = "scan"
             self._summary_pages = result.page_results
             self._summary_source = "scan"
             self._summary_document_path = session.pdf_path
@@ -486,6 +513,7 @@ class KioskBridge(QObject):
                 self.transactions.transition(KioskState.RETRIEVAL)
             self.scanCompleted.emit(json.dumps({"summary": None, "error": str(error)}))
             return
+
         self.scanCompleted.emit(
             json.dumps(
                 {
@@ -591,6 +619,7 @@ class KioskBridge(QObject):
             self._preview_session.close()
         self._preview_session = None
         self._preview_token = None
+        self._preview_source = None
         self._summary_pages = ()
         self._summary_source = None
         self._summary_document_path = None
