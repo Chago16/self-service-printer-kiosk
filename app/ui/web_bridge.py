@@ -9,6 +9,7 @@ from PySide6.QtWebChannel import QWebChannel
 from app.config.settings import KioskSettings
 from app.core.errors.exceptions import HardwareError
 from app.core.transaction.manager import TransactionManager
+from app.document_processing.models import PageAnalysis
 from app.document_processing.pdf.analyzer import PDFAnalysisError
 from app.hardware.scanner.windows import WindowsWIAScanner
 from app.modules.pricing.controller import PricingController
@@ -57,7 +58,7 @@ class KioskBridge(QObject):
         self._preview_session: PDFPreviewSession | None = None
         self._preview_token: str | None = None
         self._scan_worker: ScanWorker | None = None
-        self._summary_pages = ()
+        self._summary_pages: tuple[PageAnalysis, ...] = ()
         self._summary_source: str | None = None
         self._summary_document_path: Path | None = None
         self.channel.registerObject("kiosk", self)
@@ -226,25 +227,39 @@ class KioskBridge(QObject):
 
     @Slot(object)
     def _on_scan_completed(self, scanned_document: ScannedDocument) -> None:
+        session: PDFPreviewSession | None = None
         try:
             session = PDFPreviewSession(
                 scanned_document.pdf_path,
                 scanned_document.temporary_directory,
             )
-        except ValueError as error:
-            scanned_document.temporary_directory.cleanup()
-            self.scanCompleted.emit(
-                json.dumps({"token": None, "page_count": 0, "error": str(error)})
+            if self.transactions.current is None:
+                self.selection.select("scan")
+            result = self.pricing.analyze(session.pdf_path, document_path=session.pdf_path)
+            self._preview_session = session
+            self._preview_token = uuid.uuid4().hex
+            self._summary_pages = result.page_results
+            self._summary_source = "scan"
+            self._summary_document_path = session.pdf_path
+            summary = self.pricing.quote(
+                self._summary_pages,
+                {page.page_number for page in self._summary_pages},
+                "color",
             )
+            summary_result = json.loads(self._serialize_pricing_summary(summary))
+        except (OSError, ValueError, PDFAnalysisError) as error:
+            if self._preview_session is session and session is not None:
+                self._close_document_preview()
+            elif session is not None:
+                session.close()
+            else:
+                scanned_document.temporary_directory.cleanup()
+            self.scanCompleted.emit(json.dumps({"summary": None, "error": str(error)}))
             return
-
-        self._preview_session = session
-        self._preview_token = uuid.uuid4().hex
         self.scanCompleted.emit(
             json.dumps(
                 {
-                    "token": self._preview_token,
-                    "page_count": session.page_count,
+                    "summary": summary_result,
                     "error": None,
                 }
             )

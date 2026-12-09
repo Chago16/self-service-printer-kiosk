@@ -232,8 +232,7 @@
     }
   }
 
-  async function open(path, name, source) {
-    const request = ++state.request;
+  function prepareSummary(name, source, path = null) {
     state.pageRender += 1;
     state.path = path;
     state.name = name;
@@ -250,6 +249,8 @@
     colorModeSelect.value = state.colorMode;
     pageRangeWrap.classList.add("hidden");
     documentName.textContent = name;
+    document.querySelector("#pricing-back-button").textContent =
+      source === "scan" ? "Back to scanner" : "Back to files";
     previewImage.removeAttribute("src");
     previewImage.classList.add("hidden");
     pageStrip.replaceChildren();
@@ -259,6 +260,11 @@
     if (window.bluetoothUI) {
       window.bluetoothUI.hide();
     }
+  }
+
+  async function open(path, name, source) {
+    const request = ++state.request;
+    prepareSummary(name, source, path);
 
     try {
       const result = parseResult(await kioskUI.callBridge("openPricingSummary", path, source));
@@ -280,6 +286,37 @@
     } catch (error) {
       if (request === state.request) {
         setStatus(`Unable to prepare this document: ${String(error)}`, "error");
+      }
+    }
+  }
+
+  async function openResult(result) {
+    const request = ++state.request;
+    const name = result && result.document_name ? result.document_name : "Scanned document";
+    prepareSummary(name, "scan", result ? result.document_path : null);
+    if (
+      !result ||
+      result.error ||
+      !result.token ||
+      !Array.isArray(result.pages) ||
+      !result.summary
+    ) {
+      setStatus(
+        result && result.error
+          ? result.error
+          : "The scanned document could not be prepared for pricing.",
+        "error",
+      );
+      return;
+    }
+
+    state.token = result.token;
+    try {
+      renderQuote(result);
+      await renderCurrentPage();
+    } catch (error) {
+      if (request === state.request) {
+        setStatus(`Unable to show the scanned document estimate: ${String(error)}`, "error");
       }
     }
   }
@@ -317,6 +354,13 @@
     state.token = null;
     state.source = null;
     state.pages = [];
+    if (source === "scan") {
+      kioskUI.show("scan-retrieval");
+      if (window.scanUI) {
+        window.scanUI.show();
+      }
+      return;
+    }
     kioskUI.show(source === "bluetooth" ? "retrieval" : "usb-retrieval");
     if (source === "bluetooth" && window.bluetoothUI) {
       window.bluetoothUI.show();
@@ -347,5 +391,5 @@
     void close();
   });
 
-  window.pricingSummary = { open };
+  window.pricingSummary = { open, openResult };
 })();
