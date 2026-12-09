@@ -7,6 +7,9 @@
 
   doneButton.addEventListener("click", startScan);
   backButton.addEventListener("click", () => {
+    if (scanning) {
+      return;
+    }
     window.kioskUI.show("selection");
     reset();
   });
@@ -62,12 +65,16 @@
       finishWithError(response.error);
       return;
     }
+    if (!response.summary) {
+      finishWithError("The scan completed without a pricing summary.");
+      return;
+    }
 
     scanning = false;
     doneButton.disabled = false;
     backButton.disabled = false;
     setStatus("");
-    void window.pricingSummary.openScanned(response.token, "Scanned document");
+    void window.pricingSummary.openResult(response.summary);
   }
 
   function finishWithError(message) {

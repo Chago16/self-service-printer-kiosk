@@ -231,19 +231,7 @@
     }
   }
 
-  async function open(path, name, source) {
-    return openSummary(name, source, () =>
-      kioskUI.callBridge("openPricingSummary", path, source),
-    );
-  }
-
-  async function openScanned(token, name) {
-    return openSummary(name, "scan", () =>
-      kioskUI.callBridge("openScannedPricingSummary", token),
-    );
-  }
-
-  async function openSummary(name, source, loadSummary) {
+  function prepareSummary(name, source) {
     const request = ++state.request;
     state.pageRender += 1;
     state.name = name;
@@ -260,6 +248,8 @@
     colorModeSelect.value = state.colorMode;
     pageRangeWrap.classList.add("hidden");
     documentName.textContent = name;
+    document.querySelector("#pricing-back-button").textContent =
+      source === "scan" ? "Back to scanner" : "Back to files";
     previewImage.removeAttribute("src");
     previewImage.classList.add("hidden");
     pageStrip.replaceChildren();
@@ -269,9 +259,16 @@
     if (window.bluetoothUI) {
       window.bluetoothUI.hide();
     }
+    return request;
+  }
+
+  async function open(path, name, source) {
+    const request = prepareSummary(name, source);
 
     try {
-      const result = parseResult(await loadSummary());
+      const result = parseResult(
+        await kioskUI.callBridge("openPricingSummary", path, source),
+      );
       if (request !== state.request) {
         if (result.token) {
           await kioskUI.callBridge("closePricingSummary", result.token);
@@ -290,6 +287,39 @@
     } catch (error) {
       if (request === state.request) {
         setStatus(`Unable to prepare this document: ${String(error)}`, "error");
+      }
+    }
+  }
+
+  async function openResult(result) {
+    const request = prepareSummary(
+      result && result.document_name ? result.document_name : "Scanned document",
+      "scan",
+    );
+    const name = result && result.document_name ? result.document_name : "Scanned document";
+    if (
+      !result ||
+      result.error ||
+      !result.token ||
+      !Array.isArray(result.pages) ||
+      !result.summary
+    ) {
+      setStatus(
+        result && result.error
+          ? result.error
+          : "The scanned document could not be prepared for pricing.",
+        "error",
+      );
+      return;
+    }
+
+    state.token = result.token;
+    try {
+      renderQuote(result);
+      await renderCurrentPage();
+    } catch (error) {
+      if (request === state.request) {
+        setStatus(`Unable to show the scanned document estimate: ${String(error)}`, "error");
       }
     }
   }
@@ -327,15 +357,15 @@
     state.token = null;
     state.source = null;
     state.pages = [];
-    const screen = source === "scan"
-      ? "scan-retrieval"
-      : source === "bluetooth"
-        ? "retrieval"
-        : "usb-retrieval";
-    kioskUI.show(screen);
-    if (source === "scan" && window.scanUI) {
-      window.scanUI.show();
-    } else if (source === "bluetooth" && window.bluetoothUI) {
+    if (source === "scan") {
+      kioskUI.show("scan-retrieval");
+      if (window.scanUI) {
+        window.scanUI.show();
+      }
+      return;
+    }
+    kioskUI.show(source === "bluetooth" ? "retrieval" : "usb-retrieval");
+    if (source === "bluetooth" && window.bluetoothUI) {
       window.bluetoothUI.show();
     }
   }
@@ -364,5 +394,5 @@
     void close();
   });
 
-  window.pricingSummary = { open, openScanned };
+  window.pricingSummary = { open, openResult };
 })();

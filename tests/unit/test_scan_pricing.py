@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pymupdf as fitz
 
 from app.config.settings import KioskSettings
-from app.modules.retrieval.usb.preview import PDFPreviewSession
+from app.modules.retrieval.scan.service import ScannedDocument
 from app.ui.web_bridge import KioskBridge
 
 
@@ -22,20 +22,22 @@ def test_scanned_document_uses_pricing_summary_and_cleans_up(tmp_path: Path) -> 
         patch("app.ui.web_bridge.BluetoothRetrievalService.stop"),
     ):
         bridge = KioskBridge(KioskSettings(temp_directory=tmp_path))
-        bridge._preview_session = PDFPreviewSession(pdf_path, temporary_directory)
-        bridge._preview_token = "scan-token"
-        bridge._preview_source = "scan"
+        scan_results: list[str] = []
+        bridge.scanCompleted.connect(scan_results.append)
+        bridge._on_scan_completed(ScannedDocument(pdf_path, temporary_directory))
 
-        invalid = json.loads(bridge.openScannedPricingSummary("wrong-token"))
-        result = json.loads(bridge.openScannedPricingSummary("scan-token"))
-        rendered = json.loads(bridge.renderDocumentPreviewPage("scan-token", 0))
-        closed = json.loads(bridge.closePricingSummary("scan-token"))
+        result = json.loads(scan_results[0])
+        summary = result["summary"]
+        invalid = json.loads(bridge.renderDocumentPreviewPage("wrong-token", 0))
+        rendered = json.loads(bridge.renderDocumentPreviewPage(summary["token"], 0))
+        closed = json.loads(bridge.closePricingSummary(summary["token"]))
         bridge.stop()
 
-    assert invalid["error"] == "The scanned document is no longer available."
-    assert result["source"] == "scan"
-    assert result["page_count"] == 1
-    assert result["summary"]["grand_total"] == "2.00"
+    assert result["error"] is None
+    assert summary["source"] == "scan"
+    assert summary["page_count"] == 1
+    assert summary["summary"]["grand_total"] == "2.00"
+    assert invalid["error"] == "This preview is no longer active."
     assert rendered["error"] is None
     assert rendered["image"]
     assert closed["closed"] is True
