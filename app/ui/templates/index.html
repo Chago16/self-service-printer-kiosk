@@ -23,10 +23,64 @@
       <div id="document-list" class="document-list"></div>
       <button class="secondary-button" id="back-button">Back</button>
     </section>
+    <section class="retrieval-screen usb-screen hidden" id="usb-retrieval">
+      <header class="usb-header">
+        <div class="usb-heading">
+          <p class="usb-eyebrow">USB STORAGE</p>
+          <h2 id="usb-retrieval-title">Browse USB files</h2>
+          <p id="usb-description">
+            Choose a drive to browse folders. PDFs are currently the only files the kiosk can analyze.
+          </p>
+        </div>
+        <div class="usb-actions">
+          <button class="secondary-button usb-icon-button hidden" id="usb-up-button" type="button" aria-label="Up one folder" title="Up one folder">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+              <path d="M12 19V5M5 12l7-7 7 7" />
+            </svg>
+          </button>
+          <button class="secondary-button hidden" id="usb-refresh-button" type="button">Refresh drives</button>
+          <button class="secondary-button usb-icon-button" id="usb-back-button" type="button" aria-label="Back to sources" title="Back to sources">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+              <path d="m3 10 9-7 9 7" />
+              <path d="M5 9v12h14V9M9 21v-7h6v7" />
+            </svg>
+          </button>
+        </div>
+      </header>
+      <p class="usb-location hidden" id="usb-location"></p>
+      <label class="usb-search hidden" id="usb-search-wrap" for="usb-search">
+        <span>Search this drive</span>
+        <input id="usb-search" type="search" placeholder="Type a folder or file name" autocomplete="off">
+      </label>
+      <p class="usb-status" id="usb-status" role="status" aria-live="polite"></p>
+      <div id="usb-document-list" class="document-list"></div>
+    </section>
   </main>
+  <dialog class="usb-preview-dialog" id="usb-preview-dialog" aria-labelledby="usb-preview-title">
+    <div class="usb-preview-shell">
+      <header class="usb-preview-header">
+        <div>
+          <p class="usb-eyebrow">DOCUMENT PREVIEW</p>
+          <h2 id="usb-preview-title"></h2>
+        </div>
+        <button class="secondary-button" id="usb-preview-close" type="button">Close preview</button>
+      </header>
+      <p class="usb-preview-status" id="usb-preview-status" role="status" aria-live="polite"></p>
+      <div class="usb-preview-stage">
+        <img class="usb-preview-image hidden" id="usb-preview-image" alt="">
+      </div>
+      <footer class="usb-preview-controls">
+        <button class="secondary-button" id="usb-preview-previous" type="button">Previous page</button>
+        <span id="usb-preview-page-label">Page 0 of 0</span>
+        <button class="secondary-button" id="usb-preview-next" type="button">Next page</button>
+        <button class="secondary-button hidden" id="usb-preview-analyze" type="button">Analyze PDF</button>
+      </footer>
+    </div>
+  </dialog>
   <script src="../assets/js/common.js"></script>
   <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
   <script src="../assets/js/webchannel.js"></script>
+  <script src="../../modules/retrieval/usb/ui/usb.js"></script>
   <script src="../assets/js/router.js"></script>
 </body>
 </html>
