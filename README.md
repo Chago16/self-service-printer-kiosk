@@ -34,6 +34,13 @@ and plain-text (`.txt`) files. PDF is currently the only format supported by
 the pricing analyzer. PDF, DOC, and DOCX files can be previewed; DOC/DOCX
 previews use a local LibreOffice or Microsoft Word installation.
 
+## Scan a document
+
+The Scan option uses Windows Image Acquisition (WIA) to capture a page from the
+connected scanner, then previews it as a temporary PDF in the kiosk. Scanned
+files are removed when the preview is closed. The Epson L3250 is supported when
+its Windows scanner driver is installed.
+
 ## Test
 
 ```powershell

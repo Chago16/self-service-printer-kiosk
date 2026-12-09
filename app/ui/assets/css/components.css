@@ -389,3 +389,104 @@
     flex: 1;
   }
 }
+
+.scan-screen {
+  max-width: 760px;
+  margin: 0 auto 32px;
+  padding: 32px;
+  border: 1px solid #d7e0eb;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(23, 32, 51, 0.1);
+  text-align: left;
+}
+
+.scan-header h2 {
+  margin: 0;
+  font-size: clamp(28px, 4vw, 36px);
+}
+
+.scan-header > p:last-child {
+  margin: 12px 0 0;
+  color: #536176;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.scan-instructions {
+  display: grid;
+  gap: 14px;
+  margin: 28px 0;
+  padding-left: 28px;
+  color: #334155;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.scan-status {
+  min-height: 24px;
+  margin: 20px 0;
+  color: #536176;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.scan-status.loading {
+  color: #315b7d;
+}
+
+.scan-status.error {
+  color: #a32020;
+  font-weight: 700;
+}
+
+.scan-status.success {
+  color: #17613a;
+  font-weight: 700;
+}
+
+.scan-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.scan-actions .secondary-button,
+.scan-primary-button {
+  min-height: 56px;
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.scan-actions .secondary-button {
+  border: 1px solid #b8c5d3;
+  background: #fff;
+  color: #172033;
+}
+
+.scan-primary-button {
+  border: 1px solid #315b7d;
+  background: #315b7d;
+  color: #fff;
+}
+
+.scan-actions button:focus-visible {
+  outline: 3px solid #0b74c8;
+  outline-offset: 3px;
+}
+
+.scan-actions button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+@media (max-width: 600px) {
+  .scan-screen {
+    padding: 22px;
+  }
+
+  .scan-actions {
+    flex-direction: column-reverse;
+  }
+}

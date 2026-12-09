@@ -4,5 +4,5 @@ from pathlib import Path
 
 class ScannerHardwareInterface(ABC):
     @abstractmethod
-    def scan(self) -> Path:
+    def scan(self, destination: Path) -> Path:
         pass
