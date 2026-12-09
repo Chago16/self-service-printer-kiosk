@@ -1,12 +1,12 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-from app.modules.printing.models import PrintStatus
+from app.modules.printing.models import PrintOptions, PrintStatus
 
 
 class PrinterHardwareInterface(ABC):
     @abstractmethod
-    def submit(self, document: Path) -> PrintStatus:
+    def submit(self, document: Path, options: PrintOptions | None = None) -> PrintStatus:
         pass
 
     @abstractmethod

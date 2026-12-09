@@ -22,6 +22,7 @@ from app.modules.pricing.controller import PricingController
 from app.modules.pricing.summary import PricingSummary, parse_page_range
 from app.modules.printing.controller import PrintingController
 from app.modules.printing.hardware.factory import create_printer_hardware
+from app.modules.printing.models import PrintOptions
 from app.modules.printing.service import PrintingService
 from app.modules.retrieval.bluetooth.service import BluetoothRetrievalService
 from app.modules.retrieval.scan.service import ScannedDocument, ScanRetrievalService
@@ -72,7 +73,9 @@ class KioskBridge(QObject):
         self.payment = PaymentController(self.transactions, self.payment_service)
         self.printing = PrintingController(
             self.transactions,
-            PrintingService(create_printer_hardware(settings.printer_adapter)),
+            PrintingService(
+                create_printer_hardware(settings.printer_adapter, settings.printer_name)
+            ),
         )
         self.payment_idle_monitor = IdleMonitor(settings.idle_timeout_seconds)
         self.payment_idle_monitor.idle.connect(self._on_payment_timeout)
@@ -84,6 +87,9 @@ class KioskBridge(QObject):
         self._summary_pages: tuple[PageAnalysis, ...] = ()
         self._summary_source: str | None = None
         self._summary_document_path: Path | None = None
+        self._selected_print_pages: tuple[int, ...] = ()
+        self._print_orientation = "portrait"
+        self._print_color_mode = "color"
         self.channel.registerObject("kiosk", self)
         self.bluetooth.start()
 
@@ -178,6 +184,7 @@ class KioskBridge(QObject):
             self._summary_pages = result.page_results
             self._summary_source = source
             self._summary_document_path = document_path
+            self._set_default_print_options()
             summary = self.pricing.quote(
                 self._summary_pages,
                 {page.page_number for page in self._summary_pages},
@@ -217,6 +224,7 @@ class KioskBridge(QObject):
         self._summary_pages = pages
         self._summary_source = source
         self._summary_document_path = document_path
+        self._set_default_print_options()
         return self._serialize_pricing_summary(summary)
 
     @Slot(str, str, str, int, str, str, result=str)
@@ -246,6 +254,9 @@ class KioskBridge(QObject):
                 raise ValueError("Choose All pages, Custom range, or Current page.")
 
             summary = self.pricing.quote(self._summary_pages, selected_pages, color_mode)
+            self._selected_print_pages = tuple(sorted(selected_pages))
+            self._print_orientation = orientation
+            self._print_color_mode = color_mode
             return self._serialize_pricing_summary(
                 summary,
                 orientation=orientation,
@@ -429,17 +440,25 @@ class KioskBridge(QObject):
         if transaction.document_path is None:
             return json.dumps({"error": "The transaction has no document to print."})
         try:
-            status = self.printing.print_document(transaction.document_path)
+            status = self.printing.print_document(
+                transaction.document_path,
+                PrintOptions(
+                    page_numbers=self._selected_print_pages,
+                    orientation=self._print_orientation,
+                    color_mode=self._print_color_mode,
+                ),
+            )
         except (HardwareError, OSError, RuntimeError, ValueError) as error:
             return json.dumps({"error": str(error)})
-        if status.status == "completed":
+        completed = status.status in {"completed", "submitted"}
+        if completed:
             self.transactions.transition(KioskState.COMPLETION)
         return json.dumps(
             {
                 "status": status.status,
                 "progress": status.progress,
                 "message": status.message,
-                "completed": status.status == "completed",
+                "completed": completed,
             }
         )
 
@@ -492,6 +511,7 @@ class KioskBridge(QObject):
             self._summary_pages = result.page_results
             self._summary_source = "scan"
             self._summary_document_path = session.pdf_path
+            self._set_default_print_options()
             summary = self.pricing.quote(
                 self._summary_pages,
                 {page.page_number for page in self._summary_pages},
@@ -623,6 +643,14 @@ class KioskBridge(QObject):
         self._summary_pages = ()
         self._summary_source = None
         self._summary_document_path = None
+        self._selected_print_pages = ()
+        self._print_orientation = "portrait"
+        self._print_color_mode = "color"
+
+    def _set_default_print_options(self) -> None:
+        self._selected_print_pages = tuple(page.page_number for page in self._summary_pages)
+        self._print_orientation = "portrait"
+        self._print_color_mode = "color"
 
     def _validate_bluetooth_document(self, path: Path) -> Path:
         root = self.settings.uploads_directory.resolve(strict=True)

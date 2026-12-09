@@ -31,7 +31,8 @@ class KioskSettings(BaseSettings):
     min_color_saturation: int = 25
     min_color_value: int = 40
     payment_adapter: str = "mock"
-    printer_adapter: str = "mock"
+    printer_adapter: str = "windows"
+    printer_name: str | None = None
 
     model_config = SettingsConfigDict(
         env_prefix="KIOSK_",
