@@ -1,2 +1,0 @@
-[console_scripts]
-kiosk = app.main:main

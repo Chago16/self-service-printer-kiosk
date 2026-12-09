@@ -6,6 +6,7 @@ __pycache__/
 dist/
 build/
 *.log
+*.egg-info/
 .env
 session_data/
 .github/modernize/.runtime/

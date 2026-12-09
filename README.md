@@ -4,9 +4,35 @@ Kiosk architecture implemented with PySide6, Qt WebEngine, HTML/CSS/JavaScript, 
 
 ## Run
 
+Create and activate a virtual environment from the project root:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+```
+
+If PowerShell reports that script execution is disabled, allow scripts for the
+current session and activate again:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
+
+Then start the kiosk:
+
 ```powershell
 python -m app.main
 ```
+
+## USB files
+
+The USB option detects Windows removable drives and lets users browse folders.
+It lists PDF, Word (`.doc`, `.docx`), OpenDocument (`.odt`), rich-text (`.rtf`),
+and plain-text (`.txt`) files. PDF is currently the only format supported by
+the pricing analyzer. PDF, DOC, and DOCX files can be previewed; DOC/DOCX
+previews use a local LibreOffice or Microsoft Word installation.
 
 ## Test
 
