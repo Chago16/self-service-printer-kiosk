@@ -1,4 +1,4 @@
-const documentList = document.querySelector("#document-list");
+const retrievalDocumentList = document.querySelector("#document-list");
 const retrievalTitle = document.querySelector("#retrieval-title");
 const bluetoothPanel = document.querySelector("#bluetooth-panel");
 
@@ -20,12 +20,12 @@ document.querySelector("#usb-back-button").addEventListener("click", () => {
 async function openSource(source) {
   bluetoothUI.hide();
   window.usbBrowser.reset();
-  documentList.replaceChildren();
+  retrievalDocumentList.replaceChildren();
   kioskUI.clearMessage();
   const isUsb = source === "usb";
   const isScan = source === "scan";
   kioskUI.show(isUsb ? "usb-retrieval" : isScan ? "scan-retrieval" : "retrieval");
-  documentList.classList.toggle(
+  retrievalDocumentList.classList.toggle(
     "hidden",
     isUsb || isScan || source === "bluetooth",
   );

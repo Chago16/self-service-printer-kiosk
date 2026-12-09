@@ -1,19 +1,39 @@
 :root {
   font-family: Arial, sans-serif;
   color: #172033;
-  background: #eef3f8;
+  background: #f4f7f5;
+  color-scheme: light;
+  --kiosk-green: #087b3f;
+  --kiosk-green-dark: #056331;
+  --kiosk-green-bright: #0c8b49;
+  --kiosk-green-soft: #eaf5ee;
+  --kiosk-green-border: #c9dfd0;
+  --kiosk-ink: #17251d;
+  --kiosk-muted: #5e6b63;
 }
 
 * { box-sizing: border-box; }
 
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
 body {
   margin: 0;
-  min-height: 100vh;
+  min-height: 0;
+  background: #f4f7f5;
 }
 
 button {
   font: inherit;
   cursor: pointer;
+}
+
+a {
+  color: inherit;
 }
 
 .hidden { display: none !important; }

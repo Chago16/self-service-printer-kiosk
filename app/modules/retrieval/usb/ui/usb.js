@@ -7,9 +7,16 @@
   const status = document.querySelector("#usb-status");
   const upButton = document.querySelector("#usb-up-button");
   const refreshButton = document.querySelector("#usb-refresh-button");
+  const pagination = document.querySelector("#usb-pagination");
+  const pageIndicator = document.querySelector("#usb-page-indicator");
+  const previousPageButton = document.querySelector("#usb-page-previous");
+  const nextPageButton = document.querySelector("#usb-page-next");
   const previewableExtensions = new Set([".doc", ".docx", ".pdf"]);
   const pathHistory = [];
+  const pageSize = 6;
   let latestRequest = 0;
+  let entries = [];
+  let currentPage = 0;
 
   refreshButton.addEventListener("click", openUsbBrowser);
   upButton.addEventListener("click", () => {
@@ -19,6 +26,19 @@
     }
   });
   searchInput.addEventListener("input", filterEntries);
+  previousPageButton.addEventListener("click", () => {
+    if (currentPage > 0) {
+      currentPage -= 1;
+      renderEntries();
+    }
+  });
+  nextPageButton.addEventListener("click", () => {
+    const lastPage = Math.ceil(getFilteredEntries().length / pageSize) - 1;
+    if (currentPage < lastPage) {
+      currentPage += 1;
+      renderEntries();
+    }
+  });
 
   function setStatus(message, type = "info") {
     status.textContent = message;
@@ -30,6 +50,9 @@
     latestRequest += 1;
     pathHistory.length = 0;
     documentList.replaceChildren();
+    entries = [];
+    currentPage = 0;
+    pagination.classList.add("hidden");
     locationLabel.classList.add("hidden");
     searchWrapper.classList.add("hidden");
     searchInput.value = "";
@@ -63,6 +86,51 @@
     return button;
   }
 
+  function getFilteredEntries() {
+    const query = searchInput.value.trim().toLowerCase();
+    return entries.filter((entry) => entry.search.includes(query));
+  }
+
+  function renderEntries() {
+    const filteredEntries = getFilteredEntries();
+    const pageCount = Math.max(1, Math.ceil(filteredEntries.length / pageSize));
+    currentPage = Math.min(currentPage, pageCount - 1);
+    const pageEntries = filteredEntries.slice(
+      currentPage * pageSize,
+      (currentPage + 1) * pageSize,
+    );
+    documentList.replaceChildren();
+
+    pageEntries.forEach((item) => {
+      const button = addEntryButton(
+        item.iconText,
+        item.titleText,
+        item.detailText,
+        item.className,
+      );
+      button.addEventListener("click", item.onSelect);
+      documentList.appendChild(button);
+    });
+
+    pagination.classList.toggle("hidden", filteredEntries.length <= pageSize);
+    pageIndicator.textContent = `Page ${currentPage + 1} of ${pageCount}`;
+    previousPageButton.disabled = currentPage === 0;
+    nextPageButton.disabled = currentPage >= pageCount - 1;
+
+    if (filteredEntries.length === 0) {
+      setStatus(
+        searchInput.value.trim()
+          ? "No folders or files match your search."
+          : "No folders or supported documents in this folder.",
+        "empty",
+      );
+      return;
+    }
+    setStatus(
+      `${filteredEntries.length} ${filteredEntries.length === 1 ? "item" : "items"} · Page ${currentPage + 1} of ${pageCount}.`,
+    );
+  }
+
   function formatDrive(drive) {
     if (drive.name.trim()) {
       return drive.name.trim();
@@ -80,6 +148,9 @@
     const request = ++latestRequest;
     pathHistory.length = 0;
     documentList.replaceChildren();
+    entries = [];
+    currentPage = 0;
+    pagination.classList.add("hidden");
     locationLabel.classList.add("hidden");
     searchWrapper.classList.add("hidden");
     searchInput.value = "";
@@ -103,23 +174,19 @@
         return;
       }
 
-      setStatus(
-        `${result.drives.length} USB ${result.drives.length === 1 ? "drive" : "drives"} found. Select one to browse.`,
-      );
-      result.drives.forEach((drive) => {
-        const button = addEntryButton(
-          "💾",
-          formatDrive(drive),
-          drive.path,
-          "usb-drive-entry",
-        );
-        button.addEventListener("click", () => {
+      entries = result.drives.map((drive) => ({
+        iconText: "💾",
+        titleText: formatDrive(drive),
+        detailText: drive.path,
+        className: "usb-drive-entry",
+        search: `${formatDrive(drive)} ${drive.path}`.toLowerCase(),
+        onSelect: () => {
           pathHistory.length = 0;
           pathHistory.push(drive.path);
           void showDirectory(drive.path);
-        });
-        documentList.appendChild(button);
-      });
+        },
+      }));
+      renderEntries();
     } catch (error) {
       if (request === latestRequest) {
         setStatus(`Unable to list USB drives: ${String(error)}`, "error");
@@ -130,6 +197,9 @@
   async function showDirectory(path) {
     const request = ++latestRequest;
     documentList.replaceChildren();
+    entries = [];
+    currentPage = 0;
+    pagination.classList.add("hidden");
     upButton.classList.toggle("hidden", pathHistory.length <= 1);
     locationLabel.textContent = `Location: ${formatLocation(path)}`;
     locationLabel.classList.remove("hidden");
@@ -152,31 +222,33 @@
       }
 
       searchWrapper.classList.remove("hidden");
-      result.entries.forEach((entry) => {
+      entries = result.entries.map((entry) => {
         const extension = entry.is_directory
           ? ""
           : `.${entry.name.split(".").pop().toLowerCase()}`;
-        const button = addEntryButton(
-          entry.is_directory ? "📁" : entry.name.toLowerCase().endsWith(".pdf") ? "📕" : "📄",
-          entry.name,
-          entry.is_directory ? "Folder" : `${extension.slice(1).toUpperCase()} document`,
-          entry.is_directory ? "usb-folder-entry" : "usb-file-entry",
-        );
-        button.dataset.search = `${entry.name} ${entry.is_directory ? "folder" : "file"}`.toLowerCase();
-        button.addEventListener("click", () => {
-          if (entry.is_directory) {
-            pathHistory.push(entry.path);
-            void showDirectory(entry.path);
-          } else if (previewableExtensions.has(extension)) {
-            void window.pricingSummary.open(entry.path, entry.name, "usb");
-          } else {
-            setStatus("Pricing summary is available for PDF, DOC, and DOCX files.", "info");
-          }
-        });
-        documentList.appendChild(button);
+        return {
+          iconText: entry.is_directory
+            ? "📁"
+            : entry.name.toLowerCase().endsWith(".pdf")
+              ? "📕"
+              : "📄",
+          titleText: entry.name,
+          detailText: entry.is_directory ? "Folder" : `${extension.slice(1).toUpperCase()} document`,
+          className: entry.is_directory ? "usb-folder-entry" : "usb-file-entry",
+          search: `${entry.name} ${entry.is_directory ? "folder" : "file"}`.toLowerCase(),
+          onSelect: () => {
+            if (entry.is_directory) {
+              pathHistory.push(entry.path);
+              void showDirectory(entry.path);
+            } else if (previewableExtensions.has(extension)) {
+              void window.pricingSummary.open(entry.path, entry.name, "usb");
+            } else {
+              setStatus("Pricing summary is available for PDF, DOC, and DOCX files.", "info");
+            }
+          },
+        };
       });
-
-      setStatus(`${result.entries.length} folders and files.`);
+      renderEntries();
     } catch (error) {
       if (request === latestRequest) {
         setStatus(`Unable to list this USB folder: ${String(error)}`, "error");
@@ -185,21 +257,8 @@
   }
 
   function filterEntries() {
-    const query = searchInput.value.trim().toLowerCase();
-    let visibleCount = 0;
-    documentList.querySelectorAll(".usb-entry").forEach((entry) => {
-      const matches = entry.dataset.search.includes(query);
-      entry.hidden = !matches;
-      if (matches) {
-        visibleCount += 1;
-      }
-    });
-
-    if (query && visibleCount === 0) {
-      setStatus("No folders or files match your search.", "empty");
-    } else {
-      setStatus(`${visibleCount} ${visibleCount === 1 ? "item" : "items"} shown.`);
-    }
+    currentPage = 0;
+    renderEntries();
   }
 
   window.usbBrowser = { open: openUsbBrowser, reset };

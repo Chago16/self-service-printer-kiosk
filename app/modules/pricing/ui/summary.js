@@ -61,33 +61,33 @@
 
   function renderPageStrip() {
     pageStrip.replaceChildren();
-    state.pages.forEach((page) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "pricing-page-card";
-      card.classList.toggle("current", page.page_number === state.currentPage);
-      card.classList.toggle("excluded", !page.active);
-      card.setAttribute("aria-pressed", String(page.page_number === state.currentPage));
-      card.setAttribute("aria-label", `Page ${page.page_number}, ${pageDetection(page)}, ${formatPrice(page.price)}, ${page.active ? "included" : "not included"}`);
+    const page = state.pages[state.currentPage - 1];
+    if (!page) {
+      return;
+    }
 
-      const title = document.createElement("strong");
-      title.textContent = `Page ${page.page_number}`;
-      const detection = document.createElement("span");
-      detection.className = "pricing-page-detection";
-      detection.textContent = pageDetection(page);
-      const appliedRate = document.createElement("span");
-      appliedRate.className = "pricing-page-mode";
-      appliedRate.textContent = `Applied rate: ${page.pricing_category}${state.colorMode === "grayscale" ? " (Grayscale mode)" : ""}`;
-      const price = document.createElement("span");
-      price.className = "pricing-page-price";
-      price.textContent = page.active ? formatPrice(page.price) : `Not selected · ${formatPrice(page.price)}`;
+    const card = document.createElement("div");
+    card.className = "pricing-page-card";
+    card.classList.toggle("excluded", !page.active);
+    card.setAttribute(
+      "aria-label",
+      `Page ${page.page_number}, ${pageDetection(page)}, ${formatPrice(page.price)}, ${page.active ? "included" : "not included"}`,
+    );
 
-      card.append(title, detection, appliedRate, price);
-      card.addEventListener("click", () => {
-        void selectPage(page.page_number);
-      });
-      pageStrip.appendChild(card);
-    });
+    const title = document.createElement("strong");
+    title.textContent = `Page ${page.page_number}`;
+    const detection = document.createElement("span");
+    detection.className = "pricing-page-detection";
+    detection.textContent = pageDetection(page);
+    const appliedRate = document.createElement("span");
+    appliedRate.className = "pricing-page-mode";
+    appliedRate.textContent = `Rate: ${page.pricing_category}${state.colorMode === "grayscale" ? " · Grayscale" : ""}`;
+    const price = document.createElement("span");
+    price.className = "pricing-page-price";
+    price.textContent = page.active ? formatPrice(page.price) : `Excluded · ${formatPrice(page.price)}`;
+
+    card.append(title, detection, appliedRate, price);
+    pageStrip.appendChild(card);
   }
 
   function renderBreakdown(summary) {

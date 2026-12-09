@@ -4,6 +4,7 @@
   const bluetoothDestination = document.querySelector("#bluetooth-destination");
   const retryButton = document.querySelector("#retry-bluetooth-receiver");
   const documentList = document.querySelector("#document-list");
+  const retrievalScreen = document.querySelector("#retrieval");
   let pollTimer = null;
   let pollInProgress = false;
   let lastDocumentPaths = null;
@@ -19,6 +20,7 @@
       bluetoothDestination.textContent = await kioskUI.callBridge("bluetoothReceiveDirectory");
       retryButton.classList.toggle("hidden", !bluetoothStatus.textContent.startsWith("Unavailable:"));
       const paths = await kioskUI.callBridge("listBluetoothDocuments");
+      retrievalScreen.classList.toggle("has-documents", paths.length > 0);
       const serializedPaths = JSON.stringify(paths);
       if (serializedPaths !== lastDocumentPaths) {
         const previousPaths = lastDocumentPaths === null
@@ -31,6 +33,7 @@
         } else {
           documentList.replaceChildren();
           documentList.classList.add("hidden");
+          document.querySelector("#bluetooth-pagination").classList.add("hidden");
           kioskUI.clearMessage();
         }
         if (previousPaths !== null) {
