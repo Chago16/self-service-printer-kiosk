@@ -40,15 +40,15 @@
   font-weight: var(--font-weight-regular);
   line-height: var(--line-height-body);
   color: #172033;
-  background: #f4f7f5;
+  background: #f7f5fa;
   color-scheme: light;
-  --kiosk-green: #087b3f;
-  --kiosk-green-dark: #056331;
-  --kiosk-green-bright: #0c8b49;
-  --kiosk-green-soft: #eaf5ee;
-  --kiosk-green-border: #c9dfd0;
-  --kiosk-ink: #17251d;
-  --kiosk-muted: #5e6b63;
+  --kiosk-green: #6d28d9;
+  --kiosk-green-dark: #5b21b6;
+  --kiosk-green-bright: #7c3aed;
+  --kiosk-green-soft: #f3e8ff;
+  --kiosk-green-border: #d8b4fe;
+  --kiosk-ink: #211a2e;
+  --kiosk-muted: #655d70;
 }
 
 *,
@@ -71,7 +71,7 @@ body {
 body {
   margin: 0;
   min-height: 0;
-  background: #f4f7f5;
+  background: #f7f5fa;
 }
 
 h1,

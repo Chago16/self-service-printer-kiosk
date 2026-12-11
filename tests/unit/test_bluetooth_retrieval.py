@@ -1,8 +1,15 @@
+import asyncio
+from unittest.mock import patch
+
 from app.config import settings as settings_module
 from app.config.settings import KioskSettings
 from app.modules.retrieval.bluetooth import obex as obex_module
 from app.modules.retrieval.bluetooth.obex import OBEXObjectPushSession
-from app.modules.retrieval.bluetooth.service import BluetoothRetrievalService
+from app.modules.retrieval.bluetooth.service import (
+    BLUETOOTH_ASSISTANCE_STATUS,
+    NO_BLUETOOTH_STATUS,
+    BluetoothRetrievalService,
+)
 
 
 def _packet(opcode: int, payload: bytes = b"") -> bytes:
@@ -189,10 +196,34 @@ def test_packaged_paths_use_local_app_data(monkeypatch, tmp_path) -> None:
     assert settings.temp_directory == tmp_path / "SelfServicePrinterKiosk" / "session_data"
 
 
-def test_non_windows_receiver_reports_unavailable(monkeypatch, tmp_path) -> None:
+def test_non_windows_receiver_reports_no_bluetooth(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr("app.modules.retrieval.bluetooth.service.sys.platform", "linux")
     service = BluetoothRetrievalService(KioskSettings(uploads_directory=tmp_path))
 
     service.start()
 
-    assert service.status == "Unavailable: Bluetooth file reception requires Windows."
+    assert service.status == NO_BLUETOOTH_STATUS
+
+
+def test_missing_bluetooth_radio_reports_friendly_status(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("app.modules.retrieval.bluetooth.service.sys.platform", "win32")
+    service = BluetoothRetrievalService(KioskSettings(uploads_directory=tmp_path))
+    monkeypatch.setattr(service, "_has_bluetooth_radio", lambda: False)
+
+    service.start()
+
+    assert service.status == "No bluetooth detected"
+    assert service._thread is None
+
+
+def test_bluetooth_receiver_start_failure_reports_assistance(monkeypatch, tmp_path) -> None:
+    service = BluetoothRetrievalService(KioskSettings(uploads_directory=tmp_path))
+
+    def fail_to_run(coroutine):
+        coroutine.close()
+        raise RuntimeError("WinRT failure")
+
+    with patch.object(asyncio, "run", side_effect=fail_to_run):
+        service._run_server()
+
+    assert service.status == BLUETOOTH_ASSISTANCE_STATUS
