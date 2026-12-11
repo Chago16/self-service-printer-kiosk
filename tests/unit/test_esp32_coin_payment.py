@@ -1,4 +1,6 @@
+import json
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -9,28 +11,45 @@ from app.core.errors.exceptions import HardwareError
 from app.core.state_machine.states import KioskState
 from app.core.transaction.manager import TransactionManager
 from app.modules.payment.controller import PaymentController
-from app.modules.payment.hardware.esp32_coin import Esp32CoinPaymentHardware
+from app.modules.payment.hardware import esp32_coin
+from app.modules.payment.hardware.esp32_coin import (
+    PAYMENT_UNAVAILABLE_MESSAGE,
+    Esp32CoinPaymentHardware,
+)
 from app.modules.payment.hardware.factory import create_payment_hardware
 from app.modules.payment.models import PaymentEventType
 from app.modules.payment.service import PaymentService
+from app.ui.web_bridge import KioskBridge
 
 
 class FakeSerial:
     def __init__(self) -> None:
         self.incoming = bytearray()
         self.closed = False
+        self.disconnected = False
 
     @property
     def in_waiting(self) -> int:
+        if self.disconnected:
+            raise serial.SerialException("device disconnected")
         return len(self.incoming)
 
     def read(self, size: int) -> bytes:
+        if self.disconnected:
+            raise serial.SerialException("device disconnected")
         data = bytes(self.incoming[:size])
         del self.incoming[:size]
         return data
 
+    def reset_input_buffer(self) -> None:
+        self.incoming.clear()
+
     def close(self) -> None:
         self.closed = True
+
+
+def _no_serial_ports(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(esp32_coin.list_ports, "comports", list)
 
 
 def test_default_payment_configuration_selects_the_esp32(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -50,7 +69,10 @@ def test_default_payment_configuration_selects_the_esp32(monkeypatch: pytest.Mon
     assert hardware.baudrate == 115200
 
 
-def test_coin_lines_update_payment_from_the_serial_reader() -> None:
+def test_coin_lines_update_payment_from_the_serial_reader(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _no_serial_ports(monkeypatch)
     connection = FakeSerial()
     hardware = Esp32CoinPaymentHardware("COM7", 115200)
 
@@ -78,10 +100,15 @@ def test_coin_lines_update_payment_from_the_serial_reader() -> None:
     assert hardware.poll_event() is None
 
     hardware.confirm_payment()
+    assert not connection.closed
+    hardware.stop_monitoring()
     assert connection.closed
 
 
-def test_coin_reader_waits_for_a_complete_line() -> None:
+def test_coin_reader_waits_for_a_complete_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _no_serial_ports(monkeypatch)
     connection = FakeSerial()
     hardware = Esp32CoinPaymentHardware()
     with patch(
@@ -99,11 +126,17 @@ def test_coin_reader_waits_for_a_complete_line() -> None:
     assert event.amount == Decimal(5)
 
     hardware.reset_session()
+    assert not connection.closed
+    hardware.stop_monitoring()
     assert connection.closed
 
 
 @pytest.mark.parametrize("cancel_method", ["eject", "cancel"])
-def test_nonrefundable_coin_payment_never_claims_cash_return(cancel_method: str) -> None:
+def test_nonrefundable_coin_payment_never_claims_cash_return(
+    cancel_method: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _no_serial_ports(monkeypatch)
     connection = FakeSerial()
     hardware = Esp32CoinPaymentHardware()
     with patch(
@@ -125,23 +158,31 @@ def test_nonrefundable_coin_payment_never_claims_cash_return(cancel_method: str)
     assert cancelled.returned_amount == Decimal("0.00")
     assert "₱5.00 in accepted coins cannot be refunded" in cancelled.message
     assert transactions.current is None
+    assert not connection.closed
+    hardware.stop_monitoring()
     assert connection.closed
 
 
-def test_missing_esp32_does_not_open_until_payment_starts() -> None:
+def test_missing_esp32_does_not_accept_payment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _no_serial_ports(monkeypatch)
     hardware = Esp32CoinPaymentHardware()
     with patch(
         "app.modules.payment.hardware.esp32_coin.serial.Serial",
         side_effect=serial.SerialException("port unavailable"),
     ) as open_serial:
         open_serial.assert_not_called()
-        with pytest.raises(HardwareError, match="Could not open the ESP32 coin selector"):
+        with pytest.raises(HardwareError, match="Payment System Unavailable"):
             hardware.start_payment(Decimal("5.00"))
 
     open_serial.assert_called_once()
 
 
-def test_invalid_coin_value_is_reported() -> None:
+def test_invalid_coin_value_marks_reader_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _no_serial_ports(monkeypatch)
     connection = FakeSerial()
     hardware = Esp32CoinPaymentHardware()
     with patch(
@@ -151,7 +192,210 @@ def test_invalid_coin_value_is_reported() -> None:
         hardware.start_payment(Decimal("5.00"))
 
     connection.incoming.extend(b"COIN:not-a-number\n")
-    with pytest.raises(HardwareError, match="invalid coin value"):
+    with pytest.raises(HardwareError, match="Payment System Unavailable"):
         hardware.poll_event()
 
-    hardware.reset_session()
+    assert not hardware.connected
+
+
+def test_startup_discovers_connected_usb_serial_port(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    connection = FakeSerial()
+    monkeypatch.setattr(
+        esp32_coin.list_ports,
+        "comports",
+        lambda: [
+            SimpleNamespace(
+                device="COM4",
+                vid=0x1A86,
+                description="USB-SERIAL CH340",
+                manufacturer="WCH.CN",
+                hwid="USB VID:PID=1A86:7523",
+            )
+        ],
+    )
+    with patch(
+        "app.modules.payment.hardware.esp32_coin.serial.Serial",
+        return_value=connection,
+    ) as open_serial:
+        hardware = Esp32CoinPaymentHardware("COM3", 115200)
+        hardware.start_monitoring()
+        hardware.start_monitoring()
+
+    open_serial.assert_called_once_with("COM4", 115200, timeout=0)
+    assert hardware.connected
+    assert hardware.connection_status["port"] == "COM4"
+    hardware.stop_monitoring()
+    assert connection.closed
+
+
+def test_reader_reconnects_after_device_disconnect(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    connection = FakeSerial()
+    replacement = FakeSerial()
+    monotonic = [100.0]
+    monkeypatch.setattr(esp32_coin.time, "monotonic", lambda: monotonic[0])
+    _no_serial_ports(monkeypatch)
+    with patch(
+        "app.modules.payment.hardware.esp32_coin.serial.Serial",
+        side_effect=[connection, replacement],
+    ):
+        hardware = Esp32CoinPaymentHardware("COM7", 115200)
+        hardware.start_monitoring()
+        connection.disconnected = True
+        hardware.monitor_connection()
+        assert not hardware.connected
+
+        monotonic[0] += esp32_coin.RECONNECT_INTERVAL_SECONDS
+        hardware.monitor_connection()
+
+    assert hardware.connected
+    assert not replacement.closed
+    hardware.stop_monitoring()
+    assert replacement.closed
+
+
+def test_reconnect_does_not_duplicate_a_consumed_coin_event(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    connection = FakeSerial()
+    replacement = FakeSerial()
+    monotonic = [100.0]
+    monkeypatch.setattr(esp32_coin.time, "monotonic", lambda: monotonic[0])
+    _no_serial_ports(monkeypatch)
+    with patch(
+        "app.modules.payment.hardware.esp32_coin.serial.Serial",
+        side_effect=[connection, replacement],
+    ):
+        hardware = Esp32CoinPaymentHardware("COM7", 115200)
+        hardware.start_payment(Decimal("5.00"))
+        connection.incoming.extend(b"COIN:5\n")
+        event = hardware.poll_event()
+
+        connection.disconnected = True
+        with pytest.raises(HardwareError, match="Payment System Unavailable"):
+            hardware.poll_event()
+        monotonic[0] += esp32_coin.RECONNECT_INTERVAL_SECONDS
+
+        assert hardware.poll_event() is None
+
+    assert event is not None
+    assert event.amount == Decimal(5)
+    assert hardware._amount_received == Decimal(5)
+    hardware.stop_monitoring()
+
+
+def test_reconnect_discards_unread_coin_data(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    connection = FakeSerial()
+    replacement = FakeSerial()
+    monotonic = [100.0]
+    monkeypatch.setattr(esp32_coin.time, "monotonic", lambda: monotonic[0])
+    _no_serial_ports(monkeypatch)
+    with patch(
+        "app.modules.payment.hardware.esp32_coin.serial.Serial",
+        side_effect=[connection, replacement],
+    ):
+        hardware = Esp32CoinPaymentHardware("COM7", 115200)
+        hardware.start_payment(Decimal("5.00"))
+        connection.disconnected = True
+        hardware.monitor_connection()
+        replacement.incoming.extend(b"COIN:5\n")
+        monotonic[0] += esp32_coin.RECONNECT_INTERVAL_SECONDS
+        hardware.monitor_connection()
+
+        assert hardware.poll_event() is None
+
+    assert hardware._amount_received == Decimal("0.00")
+    hardware.stop_monitoring()
+
+
+def test_confirmation_waits_for_buffered_coin_event(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _no_serial_ports(monkeypatch)
+    connection = FakeSerial()
+    with patch(
+        "app.modules.payment.hardware.esp32_coin.serial.Serial",
+        return_value=connection,
+    ):
+        hardware = Esp32CoinPaymentHardware("COM7", 115200)
+        hardware.start_payment(Decimal("5.00"))
+        connection.incoming.extend(b"COIN:5\n")
+        first_event = hardware.poll_event()
+        assert first_event is not None
+        assert first_event.amount_received == Decimal(5)
+        connection.incoming.extend(b"COIN:1\n")
+
+        with pytest.raises(HardwareError, match="Payment status is updating"):
+            hardware.confirm_payment()
+
+        event = hardware.poll_event()
+        assert event is not None
+        assert event.amount_received == Decimal(6)
+        hardware.confirm_payment()
+
+    hardware.stop_monitoring()
+
+
+def test_kiosk_starts_and_stops_coin_reader_with_application(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _no_serial_ports(monkeypatch)
+    connection = FakeSerial()
+    with (
+        patch(
+            "app.modules.payment.hardware.esp32_coin.serial.Serial",
+            return_value=connection,
+        ),
+        patch("app.ui.web_bridge.BluetoothRetrievalService.start"),
+        patch("app.ui.web_bridge.BluetoothRetrievalService.stop"),
+    ):
+        bridge = KioskBridge(
+            KioskSettings(
+                temp_directory=tmp_path,
+                payment_adapter="esp32",
+                coin_reader_port="COM7",
+            )
+        )
+
+        assert json.loads(bridge.paymentConnectionStatus())["available"] is True
+        bridge.stop()
+
+    assert connection.closed
+
+
+def test_kiosk_blocks_payment_when_coin_reader_is_unavailable(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _no_serial_ports(monkeypatch)
+    with (
+        patch(
+            "app.modules.payment.hardware.esp32_coin.serial.Serial",
+            side_effect=serial.SerialException("port unavailable"),
+        ),
+        patch("app.ui.web_bridge.BluetoothRetrievalService.start"),
+        patch("app.ui.web_bridge.BluetoothRetrievalService.stop"),
+    ):
+        bridge = KioskBridge(
+            KioskSettings(
+                temp_directory=tmp_path,
+                payment_adapter="esp32",
+                coin_reader_port="COM7",
+            )
+        )
+        transaction = bridge.transactions.create()
+        bridge.transactions.transition(KioskState.RETRIEVAL)
+        bridge.transactions.transition(KioskState.PRICE_PROCESSING)
+        transaction.amount_due = Decimal("5.00")
+
+        result = json.loads(bridge.startPayment())
+        assert result["error"] == PAYMENT_UNAVAILABLE_MESSAGE
+        assert result["payment_system_available"] is False
+        assert transaction.state is KioskState.PRICE_PROCESSING
+        bridge.stop()

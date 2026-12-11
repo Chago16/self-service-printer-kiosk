@@ -5,6 +5,11 @@ hiddenimports = []
 hiddenimports += collect_submodules('winrt.windows.devices.bluetooth.rfcomm')
 hiddenimports += collect_submodules('winrt.windows.networking.sockets')
 hiddenimports += collect_submodules('winrt.windows.storage.streams')
+hiddenimports += [
+    'serial.serialwin32',
+    'serial.tools.list_ports',
+    'serial.tools.list_ports_windows',
+]
 
 
 a = Analysis(

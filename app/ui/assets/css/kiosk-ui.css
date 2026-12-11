@@ -204,6 +204,32 @@ html, body { background: var(--c-page); }
   white-space: nowrap;
 }
 
+.payment-system-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 360px;
+  white-space: normal;
+  text-align: right;
+  line-height: 1.25;
+}
+.payment-system-indicator-dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c-warn);
+}
+.payment-system-indicator[data-state="connected"] { color: var(--c-ok); }
+.payment-system-indicator[data-state="connected"] .payment-system-indicator-dot {
+  background: var(--c-ok);
+}
+.payment-system-indicator[data-state="unavailable"] { color: var(--c-danger); }
+.payment-system-indicator[data-state="unavailable"] .payment-system-indicator-dot {
+  background: var(--c-danger);
+}
+
 /* Progress along the top. Needs :has(); browsers without it simply don't show it. */
 .kiosk-steps {
   display: none;

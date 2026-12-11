@@ -23,7 +23,9 @@ def test_scanned_document_uses_pricing_summary_and_cleans_up(tmp_path: Path) -> 
         patch("app.ui.web_bridge.BluetoothRetrievalService.start"),
         patch("app.ui.web_bridge.BluetoothRetrievalService.stop"),
     ):
-        bridge = KioskBridge(KioskSettings(temp_directory=tmp_path))
+        bridge = KioskBridge(
+            KioskSettings(temp_directory=tmp_path, payment_adapter="mock")
+        )
         scan_results: list[str] = []
         bridge.scanCompleted.connect(scan_results.append)
         bridge._on_scan_completed(ScannedDocument(pdf_path, temporary_directory))

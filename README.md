@@ -61,6 +61,6 @@ are left untouched.
 pytest
 ```
 
-Cash payment uses the ESP32 coin selector by default. Configure `KIOSK_COIN_READER_PORT` and `KIOSK_COIN_READER_BAUDRATE` for the connected device. Automated tests use the mock payment adapter.
+Cash payment uses the ESP32 coin selector by default. The kiosk opens and monitors the serial reader automatically; no separate coin-reader script or MicroPython installation is needed on Windows. Configure `KIOSK_COIN_READER_PORT` and `KIOSK_COIN_READER_BAUDRATE` for the connected device. If the configured port is not present, the kiosk attempts to identify supported USB serial adapters and reconnects after disconnects. Automated tests use the mock payment adapter.
 Document analysis and pricing use the demo's PDF analysis approach.
 

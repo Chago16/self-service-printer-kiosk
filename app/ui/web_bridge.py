@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, Signal, Slot
+from PySide6.QtCore import QObject, QThread, QTimer, Signal, Slot
 from PySide6.QtWebChannel import QWebChannel
 
 from app.config.settings import KioskSettings
@@ -17,6 +17,10 @@ from app.document_processing.models import PageAnalysis
 from app.document_processing.pdf.analyzer import PDFAnalysisError
 from app.hardware.scanner.windows import WindowsWIAScanner
 from app.modules.payment.controller import PaymentController
+from app.modules.payment.hardware.esp32_coin import (
+    PAYMENT_UNAVAILABLE_MESSAGE,
+    Esp32CoinPaymentHardware,
+)
 from app.modules.payment.hardware.factory import create_payment_hardware
 from app.modules.payment.models import PaymentEvent, PaymentEventType
 from app.modules.payment.service import PaymentService
@@ -77,6 +81,7 @@ class ScanWorker(QThread):
 class KioskBridge(QObject):
     scanCompleted = Signal(str)
     paymentTimedOut = Signal(str)
+    paymentConnectionChanged = Signal(str)
 
     def __init__(self, settings: KioskSettings) -> None:
         super().__init__()
@@ -92,13 +97,17 @@ class KioskBridge(QObject):
         self.document_preview = USBDocumentPreviewService(self.usb, settings.max_document_bytes)
         self.bluetooth = BluetoothRetrievalService(settings)
         self.pricing = PricingController(settings, self.transactions)
-        self.payment_service = PaymentService(
-            create_payment_hardware(
-                settings.payment_adapter,
-                settings.coin_reader_port,
-                settings.coin_reader_baudrate,
-            )
+        payment_hardware = create_payment_hardware(
+            settings.payment_adapter,
+            settings.coin_reader_port,
+            settings.coin_reader_baudrate,
         )
+        self._esp32_coin_reader = (
+            payment_hardware
+            if isinstance(payment_hardware, Esp32CoinPaymentHardware)
+            else None
+        )
+        self.payment_service = PaymentService(payment_hardware)
         self.payment = PaymentController(self.transactions, self.payment_service)
         self.printing = PrintingController(
             self.transactions,
@@ -118,6 +127,17 @@ class KioskBridge(QObject):
         self._selected_print_pages: tuple[int, ...] = ()
         self._print_orientation = "portrait"
         self._print_color_mode = "color"
+        self._last_payment_connection: tuple[bool, str | None] | None = None
+        self._payment_connection_timer: QTimer | None = None
+        if self._esp32_coin_reader is not None:
+            self._esp32_coin_reader.start_monitoring()
+            self._payment_connection_timer = QTimer(self)
+            self._payment_connection_timer.setInterval(250)
+            self._payment_connection_timer.timeout.connect(
+                self._monitor_payment_connection
+            )
+            self._payment_connection_timer.start()
+            self._emit_payment_connection_status()
         self.channel.registerObject("kiosk", self)
         self.bluetooth.start()
 
@@ -125,14 +145,18 @@ class KioskBridge(QObject):
         page.setWebChannel(self.channel)
 
     def stop(self) -> None:
-        self.bluetooth.stop()
         self.payment_idle_monitor.stop()
+        if self._payment_connection_timer is not None:
+            self._payment_connection_timer.stop()
         transaction = self.transactions.current
         if transaction is not None and transaction.state is KioskState.PAYMENT:
             try:
                 self.payment.cancel()
             except (HardwareError, ValueError):
                 logger.exception("Could not abort payment during application shutdown")
+        if self._esp32_coin_reader is not None:
+            self._esp32_coin_reader.stop_monitoring()
+        self.bluetooth.stop()
         if self._scan_worker is not None and self._scan_worker.isRunning():
             self._scan_worker.wait(185000)
         self._close_document_preview()
@@ -330,7 +354,46 @@ class KioskBridge(QObject):
             self.payment_idle_monitor.start()
             return self._payment_response(event=event)
         except (HardwareError, RuntimeError, ValueError) as error:
-            return json.dumps({"error": str(error)})
+            status = self._payment_connection_payload()
+            message = (
+                PAYMENT_UNAVAILABLE_MESSAGE
+                if not status["available"]
+                else str(error)
+            )
+            return json.dumps(
+                {
+                    "error": message,
+                    "payment_system_available": status["available"],
+                    "payment_system_message": status["message"],
+                }
+            )
+
+    @Slot(result=str)
+    def paymentConnectionStatus(self) -> str:
+        return json.dumps(self._payment_connection_payload())
+
+    def _payment_connection_payload(self) -> dict[str, object]:
+        if self._esp32_coin_reader is None:
+            return {
+                "available": True,
+                "port": None,
+                "message": "Payment system ready.",
+            }
+        return self._esp32_coin_reader.connection_status
+
+    def _monitor_payment_connection(self) -> None:
+        reader = self._esp32_coin_reader
+        if reader is None:
+            return
+        reader.monitor_connection()
+        self._emit_payment_connection_status()
+
+    def _emit_payment_connection_status(self) -> None:
+        status = self._payment_connection_payload()
+        connection = (bool(status["available"]), status["port"])
+        if connection != self._last_payment_connection:
+            self._last_payment_connection = connection
+            self.paymentConnectionChanged.emit(json.dumps(status))
 
     @Slot(result=bool)
     def resetPaymentIdleTimeout(self) -> bool:
@@ -348,7 +411,21 @@ class KioskBridge(QObject):
         try:
             events = self.payment.poll_events()
         except (HardwareError, RuntimeError, ValueError) as error:
-            return json.dumps({"active": True, "error": str(error), "events": []})
+            status = self._payment_connection_payload()
+            message = (
+                PAYMENT_UNAVAILABLE_MESSAGE
+                if not status["available"]
+                else str(error)
+            )
+            return json.dumps(
+                {
+                    "active": True,
+                    "error": message,
+                    "events": [],
+                    "payment_system_available": status["available"],
+                    "payment_system_message": status["message"],
+                }
+            )
 
         for event in events:
             if event.event_type is PaymentEventType.CASH_INSERTED:
@@ -407,7 +484,19 @@ class KioskBridge(QObject):
             self.payment_idle_monitor.start()
             return self._payment_response(event=event)
         except (HardwareError, RuntimeError, ValueError) as error:
-            return json.dumps({"error": str(error)})
+            status = self._payment_connection_payload()
+            message = (
+                PAYMENT_UNAVAILABLE_MESSAGE
+                if not status["available"]
+                else str(error)
+            )
+            return json.dumps(
+                {
+                    "error": message,
+                    "payment_system_available": status["available"],
+                    "payment_system_message": status["message"],
+                }
+            )
 
     @Slot(result=str)
     def cancelPaymentTransaction(self) -> str:
@@ -870,6 +959,7 @@ class KioskBridge(QObject):
     ) -> str:
         transaction = self.transactions.require_active()
         snapshot = self.payment.snapshot()
+        connection_status = self._payment_connection_payload()
         return json.dumps(
             {
                 "active": transaction.state is KioskState.PAYMENT,
@@ -883,6 +973,8 @@ class KioskBridge(QObject):
                 "rounding_adjustment": f"{transaction.rounding_adjustment:.2f}",
                 "final_payable_amount": f"{transaction.amount_due:.2f}",
                 "cash_return_supported": self.payment_service.supports_cash_return,
+                "payment_system_available": connection_status["available"],
+                "payment_system_message": connection_status["message"],
                 "event": self._payment_event_payload(event) if event is not None else None,
                 "events": [self._payment_event_payload(item) for item in events or []],
             }

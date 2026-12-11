@@ -25,7 +25,16 @@
         <li data-n="4">Payment</li>
         <li data-n="5">Print</li>
       </ol>
-      <span class="kiosk-header-label">Self-service printing</span>
+      <span
+        class="kiosk-header-label payment-system-indicator"
+        id="payment-system-status"
+        data-state="checking"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="payment-system-indicator-dot" aria-hidden="true"></span>
+        <span id="payment-system-status-label">Checking payment system...</span>
+      </span>
     </header>
 
     <div class="standby-screen hidden" id="standby-screen" aria-hidden="true">
