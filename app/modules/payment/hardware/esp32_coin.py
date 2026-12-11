@@ -1,6 +1,9 @@
 import logging
+import subprocess
+import sys
 import time
 from collections import deque
+from datetime import datetime
 from decimal import Decimal
 
 import serial
@@ -14,6 +17,9 @@ logger = logging.getLogger(__name__)
 
 PAYMENT_UNAVAILABLE_MESSAGE = "Payment System Unavailable. Please contact the kiosk attendant."
 RECONNECT_INTERVAL_SECONDS = 3
+INITIALIZATION_TIMEOUT_SECONDS = 10
+MAX_RESET_ATTEMPTS = 3
+MPREMOTE_TIMEOUT_SECONDS = 15
 _USB_SERIAL_VIDS = frozenset({0x0403, 0x067B, 0x10C4, 0x1A86, 0x303A})
 _USB_SERIAL_DESCRIPTORS = (
     "USB-SERIAL",
@@ -40,6 +46,11 @@ class Esp32CoinPaymentHardware(PaymentHardwareInterface):
         self._pending_events: deque[PaymentEvent] = deque()
         self._next_connection_attempt = 0.0
         self._connection_error: str | None = None
+        self._ready = False
+        self._phase = "initializing"
+        self._initialization_deadline = 0.0
+        self._connection_search_deadline = 0.0
+        self._reset_attempts = 0
 
     @property
     def supports_cash_return(self) -> bool:
@@ -47,33 +58,64 @@ class Esp32CoinPaymentHardware(PaymentHardwareInterface):
 
     @property
     def connected(self) -> bool:
-        return self._serial is not None
+        return self._serial is not None and self._ready
 
     @property
     def connection_status(self) -> dict[str, object]:
+        if self.connected:
+            phase = "ready"
+            message = "Payment system ready."
+        elif self._phase == "preparing":
+            phase = "preparing"
+            message = "Preparing coin detection..."
+        elif self._phase == "unavailable":
+            phase = "unavailable"
+            message = PAYMENT_UNAVAILABLE_MESSAGE
+        elif self._phase == "initializing":
+            phase = "initializing"
+            message = "Initializing payment system..."
+        else:
+            phase = "connecting"
+            message = "Connecting to ESP32..."
         return {
             "available": self.connected,
             "port": self.port if self.connected else None,
-            "message": (
-                "Payment system connected."
-                if self.connected
-                else PAYMENT_UNAVAILABLE_MESSAGE
-            ),
+            "phase": phase,
+            "message": message,
         }
 
     def start_monitoring(self) -> None:
+        self._phase = "connecting"
+        self._connection_search_deadline = (
+            time.monotonic() + INITIALIZATION_TIMEOUT_SECONDS
+        )
         self.monitor_connection()
 
     def stop_monitoring(self) -> None:
         self.reset_session()
         self._close_serial()
+        self._ready = False
+        self._phase = "unavailable"
         logger.info("ESP32 coin reader monitoring stopped")
 
     def monitor_connection(self) -> None:
         if self._serial is not None:
             self._read_available()
+            if (
+                self._serial is not None
+                and not self._ready
+                and time.monotonic() >= self._initialization_deadline
+            ):
+                self._handle_initialization_timeout()
             return
-        if time.monotonic() >= self._next_connection_attempt:
+        now = time.monotonic()
+        if (
+            self._phase == "connecting"
+            and self._connection_search_deadline
+            and now >= self._connection_search_deadline
+        ):
+            self._phase = "unavailable"
+        if now >= self._next_connection_attempt:
             self._connect()
 
     def start_payment(self, amount_due: Decimal) -> None:
@@ -142,42 +184,120 @@ class Esp32CoinPaymentHardware(PaymentHardwareInterface):
             logger.warning("Could not enumerate ESP32 serial ports: %s", error)
         self._next_connection_attempt = time.monotonic() + RECONNECT_INTERVAL_SECONDS
         for port in candidates:
+            if self._reset_attempts >= MAX_RESET_ATTEMPTS:
+                self._phase = "unavailable"
+                logger.error(
+                    "ESP32 initialization stopped after %s reset attempts at=%s",
+                    self._reset_attempts,
+                    _timestamp(),
+                )
+                return
             logger.info(
-                "Attempting ESP32 coin reader connection on %s at %s baud",
+                "Attempting ESP32 coin reader connection on %s at %s baud at=%s",
                 port,
                 self.baudrate,
+                _timestamp(),
             )
+            try:
+                self._run_mpremote_reset(port)
+            except (
+                HardwareError,
+                OSError,
+                subprocess.SubprocessError,
+                ValueError,
+            ) as error:
+                errors.append(f"{port}: {error}")
+                self._connection_error = str(error)
+                logger.error(
+                    "ESP32 mpremote reset failed on %s at=%s: %s",
+                    port,
+                    _timestamp(),
+                    error,
+                )
+                continue
             try:
                 connection = serial.Serial(port, self.baudrate, timeout=0)
             except (serial.SerialException, OSError, ValueError) as error:
-                errors.append(f"{port}: {error}")
-                continue
-            try:
-                connection.reset_input_buffer()
-            except (serial.SerialException, OSError, ValueError) as error:
-                try:
-                    connection.close()
-                except (serial.SerialException, OSError, ValueError):
-                    logger.exception("Could not close ESP32 coin reader on %s", port)
                 errors.append(f"{port}: {error}")
                 continue
 
             self._serial = connection
             self.port = port
             self._connection_error = None
-            self._next_connection_attempt = 0.0
+            self._phase = "preparing"
+            self._reset_attempts += 1
+            self._initialization_deadline = (
+                time.monotonic() + INITIALIZATION_TIMEOUT_SECONDS
+            )
             self._buffer.clear()
-            logger.info("ESP32 coin reader connected on %s", port)
+            logger.info(
+                "ESP32 mpremote reset completed on %s attempt=%s at=%s",
+                port,
+                self._reset_attempts,
+                _timestamp(),
+            )
+            self._next_connection_attempt = 0.0
+            logger.info(
+                "ESP32 coin reader serial port opened on %s; waiting for firmware READY at=%s",
+                port,
+                _timestamp(),
+            )
+            self._read_available()
             return
 
         if not candidates:
             errors.append("No configured or supported USB serial port was found.")
         self._connection_error = "; ".join(errors)
+        if self._reset_attempts >= MAX_RESET_ATTEMPTS:
+            self._phase = "unavailable"
+            self._next_connection_attempt = float("inf")
+        elif (
+            self._connection_search_deadline
+            and time.monotonic() >= self._connection_search_deadline
+        ):
+            self._phase = "unavailable"
+        else:
+            self._phase = "connecting"
         logger.warning(
-            "ESP32 coin reader unavailable; retrying in %s seconds: %s",
+            "ESP32 coin reader unavailable at=%s; retrying in %s seconds: %s",
+            _timestamp(),
             RECONNECT_INTERVAL_SECONDS,
             self._connection_error,
         )
+
+    @staticmethod
+    def _run_mpremote_reset(port: str) -> None:
+        command = ["mpremote", "connect", port, "reset"]
+        if getattr(sys, "frozen", False):
+            from mpremote.main import main as mpremote_main
+
+            previous_argv = sys.argv
+            sys.argv = command
+            try:
+                result = mpremote_main()
+            except SystemExit as error:
+                result = error.code
+            finally:
+                sys.argv = previous_argv
+            if result not in (None, 0):
+                raise HardwareError(
+                    f"mpremote reset returned exit code {result}."
+                )
+            return
+
+        completed = subprocess.run(
+            [sys.executable, "-m", *command],
+            capture_output=True,
+            check=False,
+            text=True,
+            timeout=MPREMOTE_TIMEOUT_SECONDS,
+        )
+        if completed.returncode:
+            detail = (completed.stderr or completed.stdout).strip()
+            raise HardwareError(
+                f"mpremote reset returned exit code {completed.returncode}: "
+                f"{detail or 'no details provided'}"
+            )
 
     def _candidate_ports(self) -> list[str]:
         ports = list(list_ports.comports())
@@ -235,10 +355,24 @@ class Esp32CoinPaymentHardware(PaymentHardwareInterface):
     def _process_line(self, line: str) -> None:
         if not line:
             return
+        if line.casefold() in {"ready", "esp32: ready"}:
+            self._ready = True
+            self._phase = "ready"
+            self._reset_attempts = 0
+            self._next_connection_attempt = 0.0
+            logger.info(
+                "ESP32 coin reader reported READY on %s at=%s",
+                self.port,
+                _timestamp(),
+            )
+            return
         if not line.startswith("COIN:"):
             logger.info("ESP32 coin selector: %s", line)
             return
 
+        if not self._ready:
+            logger.warning("Ignoring ESP32 coin event before READY confirmation")
+            return
         value_text = line.partition(":")[2].strip()
         try:
             value = int(value_text)
@@ -267,15 +401,42 @@ class Esp32CoinPaymentHardware(PaymentHardwareInterface):
 
     def _handle_connection_error(self, error: Exception) -> None:
         port = self.port
+        was_ready = self._ready
         self._close_serial()
+        self._ready = False
         self._buffer.clear()
         self._connection_error = str(error)
         self._next_connection_attempt = time.monotonic() + RECONNECT_INTERVAL_SECONDS
+        self._phase = "connecting"
+        if was_ready:
+            self._reset_attempts = 0
         logger.error(
-            "ESP32 coin reader disconnected on %s; retrying in %s seconds: %s",
+            "ESP32 coin reader disconnected on %s at=%s; retrying in %s seconds: %s",
             port,
+            _timestamp(),
             RECONNECT_INTERVAL_SECONDS,
             error,
+        )
+
+    def _handle_initialization_timeout(self) -> None:
+        port = self.port
+        self._close_serial()
+        self._ready = False
+        self._buffer.clear()
+        if self._reset_attempts >= MAX_RESET_ATTEMPTS:
+            self._phase = "unavailable"
+            self._next_connection_attempt = float("inf")
+        else:
+            self._phase = "connecting"
+            self._next_connection_attempt = (
+                time.monotonic() + RECONNECT_INTERVAL_SECONDS
+            )
+        logger.error(
+            "ESP32 initialization timed out waiting for READY on %s "
+            "attempt=%s at=%s",
+            port,
+            self._reset_attempts,
+            _timestamp(),
         )
 
     def _close_serial(self) -> None:
@@ -291,3 +452,7 @@ class Esp32CoinPaymentHardware(PaymentHardwareInterface):
     def _ensure_unlocked(self) -> None:
         if self._locked:
             raise ValueError("Confirmed payment cannot be ejected or aborted.")
+
+
+def _timestamp() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")

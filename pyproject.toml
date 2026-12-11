@@ -16,6 +16,7 @@ dependencies = [
   "pydantic-settings>=2.3",
   "psutil>=5.9",
   "pyserial>=3.5",
+  "mpremote>=1.25",
   "bleak>=0.22",
   "winrt-Windows.Devices.Bluetooth.Rfcomm>=3.2; sys_platform == 'win32'",
   "winrt-Windows.Networking.Sockets>=3.2; sys_platform == 'win32'",

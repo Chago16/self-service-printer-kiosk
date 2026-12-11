@@ -127,7 +127,7 @@ class KioskBridge(QObject):
         self._selected_print_pages: tuple[int, ...] = ()
         self._print_orientation = "portrait"
         self._print_color_mode = "color"
-        self._last_payment_connection: tuple[bool, str | None] | None = None
+        self._last_payment_connection: tuple[object, ...] | None = None
         self._payment_connection_timer: QTimer | None = None
         if self._esp32_coin_reader is not None:
             self._esp32_coin_reader.start_monitoring()
@@ -348,6 +348,27 @@ class KioskBridge(QObject):
 
     @Slot(result=str)
     def startPayment(self) -> str:
+        transaction = self.transactions.current
+        if transaction is None or transaction.state is not KioskState.PRICE_PROCESSING:
+            return json.dumps({"error": "A document must be ready before payment."})
+        try:
+            self.printing.check_ready()
+        except PrinterIssueError as error:
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    error.issue_code,
+                    str(error),
+                )
+            )
+        except (HardwareError, OSError, RuntimeError, ValueError) as error:
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    "not_responding",
+                    str(error),
+                )
+            )
         try:
             event = self.payment.start()
             self.payment_idle_monitor.start()
@@ -389,7 +410,12 @@ class KioskBridge(QObject):
 
     def _emit_payment_connection_status(self) -> None:
         status = self._payment_connection_payload()
-        connection = (bool(status["available"]), status["port"])
+        connection = (
+            bool(status["available"]),
+            status["port"],
+            status.get("phase"),
+            status["message"],
+        )
         if connection != self._last_payment_connection:
             self._last_payment_connection = connection
             self.paymentConnectionChanged.emit(json.dumps(status))

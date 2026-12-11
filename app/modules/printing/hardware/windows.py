@@ -101,6 +101,9 @@ class WindowsPrinterHardware(PrinterHardwareInterface):
         self.printer_name = printer_name
         self._tracked_jobs: dict[str, _TrackedJob] = {}
 
+    def check_ready(self) -> None:
+        self._raise_for_printer_status(self._target_printer_name())
+
     def submit(
         self,
         document: Path,

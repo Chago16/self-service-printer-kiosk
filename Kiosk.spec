@@ -2,6 +2,7 @@
 from PyInstaller.utils.hooks import collect_submodules
 
 hiddenimports = []
+hiddenimports += collect_submodules('mpremote')
 hiddenimports += collect_submodules('winrt.windows.devices.bluetooth.rfcomm')
 hiddenimports += collect_submodules('winrt.windows.networking.sockets')
 hiddenimports += collect_submodules('winrt.windows.storage.streams')

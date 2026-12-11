@@ -10,6 +10,9 @@ class PrintingController:
         self.transactions = transactions
         self.service = service
 
+    def check_ready(self) -> None:
+        self.service.check_ready()
+
     def print_document(
         self,
         document: Path,

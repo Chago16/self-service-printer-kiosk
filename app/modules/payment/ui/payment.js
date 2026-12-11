@@ -41,9 +41,13 @@
       return;
     }
     paymentSystemAvailable = result.available;
-    paymentSystemIndicator.dataset.state = result.available ? "connected" : "unavailable";
+    paymentSystemIndicator.dataset.state = result.available
+      ? "connected"
+      : result.phase === "unavailable"
+        ? "unavailable"
+        : "checking";
     paymentSystemLabel.textContent = result.available
-      ? "Payment System Connected"
+      ? "Payment System Ready"
       : result.message || paymentUnavailableMessage;
     paymentSystemIndicator.title = result.port
       ? `Connected on ${result.port}`

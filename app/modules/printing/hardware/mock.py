@@ -5,6 +5,9 @@ from app.modules.printing.models import PrintOptions, PrintStatus
 
 
 class MockPrinterHardware(PrinterHardwareInterface):
+    def check_ready(self) -> None:
+        return
+
     def submit(
         self,
         document: Path,

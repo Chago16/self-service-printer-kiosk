@@ -1,0 +1,19 @@
+[33m814a7f0[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m HEAD@{0}: reset: moving to HEAD
+[33m814a7f0[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m HEAD@{1}: pull --tags origin main: Fast-forward
+[33m307d969[m HEAD@{2}: commit: esp 32 setup
+[33m8d2801d[m HEAD@{3}: pull --tags origin main: Merge made by the 'ort' strategy.
+[33m71bb862[m HEAD@{4}: commit: history transaction / print error handling
+[33mcf52734[m HEAD@{5}: pull --tags origin main: Merge made by the 'ort' strategy.
+[33m9c36ef5[m HEAD@{6}: commit: tapos na ang laban
+[33mf5a858d[m HEAD@{7}: commit: ui revamp
+[33m0f7a1d3[m HEAD@{8}: commit: finishing touches and edge cases
+[33md7c3ed7[m HEAD@{9}: pull --tags origin main: Merge made by the 'ort' strategy.
+[33m2b8aaa6[m HEAD@{10}: commit: UI changes
+[33m91072bb[m HEAD@{11}: commit (merge): Merge branch 'main' of https://github.com/Chago16/self-service-printer-kiosk
+[33mff70c4b[m HEAD@{12}: commit: pseudo payment module
+[33mc1cff8e[m HEAD@{13}: commit: price process for scan routed
+[33mba35e48[m HEAD@{14}: pull --tags origin main: Fast-forward
+[33me1fad17[m HEAD@{15}: commit: price processing module
+[33m13188f0[m HEAD@{16}: commit (merge): resolving merges
+[33m3f3b892[m HEAD@{17}: commit: bluetooth module
+[33m3d3e289[m HEAD@{18}: commit (initial): Add initial kiosk project structure

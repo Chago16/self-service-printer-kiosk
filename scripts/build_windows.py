@@ -114,6 +114,8 @@ def main() -> None:
             "--add-data",
             f"{ROOT / 'app' / 'ui'};app/ui",
             "--collect-submodules",
+            "mpremote",
+            "--collect-submodules",
             "winrt.windows.devices.bluetooth.rfcomm",
             "--collect-submodules",
             "winrt.windows.networking.sockets",

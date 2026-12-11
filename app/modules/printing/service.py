@@ -8,6 +8,9 @@ class PrintingService:
     def __init__(self, hardware: PrinterHardwareInterface) -> None:
         self.hardware = hardware
 
+    def check_ready(self) -> None:
+        self.hardware.check_ready()
+
     def submit(
         self,
         document: Path,

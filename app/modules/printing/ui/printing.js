@@ -332,6 +332,9 @@
   window.printingUI = {
     show,
     hide,
+    showAttention(message) {
+      showPrinterAttention(message);
+    },
     printAfterInactivity() {
       if (printerAttentionRequired) {
         return Promise.resolve(true);

@@ -6,6 +6,10 @@ from app.modules.printing.models import PrintOptions, PrintStatus
 
 class PrinterHardwareInterface(ABC):
     @abstractmethod
+    def check_ready(self) -> None:
+        pass
+
+    @abstractmethod
     def submit(self, document: Path, options: PrintOptions | None = None) -> PrintStatus:
         pass
 

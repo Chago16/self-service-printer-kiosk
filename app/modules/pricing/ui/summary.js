@@ -335,6 +335,13 @@
     setStatus("Starting your payment session...", "loading");
     try {
       const result = parseResult(await kioskUI.callBridge("startPayment"));
+      if (result.printer_attention_required) {
+        if (window.printingUI) {
+          window.printingUI.showAttention(result.message);
+        }
+        setStatus(result.message, "error");
+        return;
+      }
       if (result.error) {
         setStatus(result.error, "error");
         continueButton.disabled = false;

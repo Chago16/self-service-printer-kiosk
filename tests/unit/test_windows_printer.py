@@ -5,6 +5,7 @@ import pytest
 from PySide6.QtCore import QRect
 from PySide6.QtGui import QPageLayout
 
+from app.core.errors.exceptions import PrinterIssueError
 from app.modules.printing.hardware import windows
 from app.modules.printing.hardware.windows_spooler import (
     SpoolerJob,
@@ -143,6 +144,25 @@ def test_windows_printer_maps_reported_status_flags(
     issue_code: str,
 ) -> None:
     assert windows.printer_issue_from_status(printer_status) == issue_code
+
+
+def test_windows_printer_preflight_raises_for_reported_hardware_issue(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(windows, "QPrinterInfo", FakePrinterInfo)
+    monkeypatch.setattr(
+        windows,
+        "read_printer_snapshot",
+        lambda printer_name: SpoolerSnapshot(
+            printer_status=windows.PRINTER_STATUS_PAPER_JAM,
+            jobs=(),
+        ),
+    )
+
+    with pytest.raises(PrinterIssueError) as error:
+        windows.WindowsPrinterHardware().check_ready()
+
+    assert error.value.issue_code == "paper_jam"
 
 
 def test_windows_print_job_is_complete_only_when_spooler_reports_printed(

@@ -237,6 +237,11 @@ html, body { background: var(--c-page); }
 .payment-system-indicator[data-state="unavailable"] .payment-system-indicator-dot {
   background: var(--c-danger);
 }
+.payment-system-indicator[data-state="checking"] { color: var(--c-warn); }
+.payment-system-indicator[data-state="checking"] .payment-system-indicator-dot {
+  background: var(--c-warn);
+  animation: ks-pulse 1.4s ease-in-out infinite;
+}
 
 /* Progress along the top. Needs :has(); browsers without it simply don't show it. */
 .kiosk-steps {
