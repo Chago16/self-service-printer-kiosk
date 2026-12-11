@@ -13,12 +13,16 @@
   const previewImage = document.querySelector("#printing-preview-image");
   const printButton = document.querySelector("#printing-start-button");
   const finishButton = document.querySelector("#printing-finish-button");
+  const thankYouButton = document.querySelector("#thank-you-another-button");
   let token = null;
+  let selectedPages = [];
   let pageCount = 0;
   let currentPage = 0;
   let renderRequest = 0;
   let busy = false;
   let visible = false;
+  let printSubmitted = false;
+  let thankYouTimer = null;
 
   function parseResult(result) {
     return typeof result === "string" ? JSON.parse(result) : result;
@@ -30,7 +34,9 @@
   }
 
   function updatePageIndicator() {
-    pageIndicator.textContent = `Page ${pageCount ? currentPage + 1 : 0} of ${pageCount}`;
+    pageIndicator.textContent = pageCount
+      ? `Selected page ${currentPage + 1} of ${pageCount} · document page ${selectedPages[currentPage]}`
+      : "Page 0 of 0";
     previousButton.disabled = currentPage <= 0;
     nextButton.disabled = currentPage >= pageCount - 1;
   }
@@ -48,7 +54,11 @@
     setStatus("Loading print preview...", "loading");
     try {
       const result = parseResult(
-        await window.kioskUI.callBridge("renderDocumentPreviewPage", token, currentPage),
+        await window.kioskUI.callBridge(
+          "renderDocumentPreviewPage",
+          token,
+          selectedPages[currentPage] - 1,
+        ),
       );
       if (!visible || request !== renderRequest) {
         return;
@@ -58,7 +68,7 @@
         return;
       }
       previewImage.src = `data:image/png;base64,${result.image}`;
-      previewImage.alt = `${documentName.textContent}, page ${currentPage + 1} of ${pageCount}`;
+      previewImage.alt = `${documentName.textContent}, document page ${selectedPages[currentPage]}`;
       previewImage.classList.remove("hidden");
       setStatus("");
     } catch (error) {
@@ -70,47 +80,47 @@
 
   async function printDocument() {
     if (busy) {
-      return;
+      return false;
     }
     busy = true;
     printButton.disabled = true;
     setStatus("Sending the document to the printer...", "loading");
+    let completed = false;
     try {
       const result = parseResult(await window.kioskUI.callBridge("printDocument"));
       if (result.error) {
         setStatus(result.error, "error");
         printButton.disabled = false;
-        return;
-      }
-      if (result.completed) {
+      } else if (result.completed) {
+        printSubmitted = true;
+        completed = true;
         setStatus(
           result.message ||
             (result.status === "submitted" ? "Print job sent." : "Printing completed."),
           "success",
         );
         printButton.classList.add("hidden");
-        finishButton.classList.remove("hidden");
-        return;
-      }
-      if (result.status === "failed") {
+      } else if (result.status === "failed") {
         setStatus(result.message || "The printer could not complete this job.", "error");
         printButton.disabled = false;
-        return;
+      } else {
+        setStatus(
+          result.message || "The print job was submitted. Please wait for the printer to finish.",
+        );
+        printButton.disabled = false;
       }
-      setStatus(
-        result.message || "The print job was submitted. Please wait for the printer to finish.",
-      );
     } catch (error) {
       setStatus(`Unable to submit the print job: ${String(error)}`, "error");
       printButton.disabled = false;
     } finally {
       busy = false;
     }
+    return completed ? finishTransaction() : false;
   }
 
   async function finishTransaction() {
     if (busy) {
-      return;
+      return false;
     }
     busy = true;
     finishButton.disabled = true;
@@ -119,25 +129,49 @@
       if (result.error) {
         setStatus(result.error, "error");
         finishButton.disabled = false;
-        return;
+        finishButton.textContent = "Retry Cleanup";
+        finishButton.classList.remove("hidden");
+        return false;
       }
       hide();
-      window.kioskUI.show("selection");
-      const selectionStatus = document.querySelector("#selection-status");
-      selectionStatus.textContent = "Printing complete. Thank you for using the kiosk.";
-      selectionStatus.classList.remove("hidden", "error");
+      window.kioskUI.show("thank-you-screen");
+      await window.sessionCleanup.showIfNeeded(result);
+      thankYouTimer = window.setTimeout(returnToHome, 5000);
+      return true;
     } catch (error) {
       setStatus(`Unable to finish this transaction: ${String(error)}`, "error");
       finishButton.disabled = false;
+      finishButton.textContent = "Retry Cleanup";
+      finishButton.classList.remove("hidden");
+      return false;
     } finally {
       busy = false;
     }
   }
 
+  function returnToHome() {
+    if (thankYouTimer !== null) {
+      window.clearTimeout(thankYouTimer);
+      thankYouTimer = null;
+    }
+    hide();
+    window.kioskUI.show("selection");
+    const selectionStatus = document.querySelector("#selection-status");
+    selectionStatus.textContent = "";
+    selectionStatus.classList.add("hidden");
+    selectionStatus.classList.remove("error");
+  }
+
   function show(payment) {
     visible = true;
     token = payment.preview_token || null;
-    pageCount = Number(payment.page_count) || 0;
+    const pageTotal = Number(payment.page_count) || 0;
+    printSubmitted = false;
+    selectedPages = Array.isArray(payment.selected_pages) && payment.selected_pages.length
+      ? payment.selected_pages.map(Number)
+      : Array.from({ length: pageTotal }, (_, index) => index + 1);
+    pageCount = selectedPages.length;
+    previewImage.classList.toggle("grayscale-preview", payment.color_mode === "grayscale");
     currentPage = 0;
     busy = false;
     documentName.textContent = payment.document_name || "Document";
@@ -146,6 +180,7 @@
     printButton.disabled = false;
     printButton.classList.remove("hidden");
     finishButton.disabled = false;
+    finishButton.textContent = "Retry Cleanup";
     finishButton.classList.add("hidden");
     window.kioskUI.show("printing-screen");
     renderRequest += 1;
@@ -167,7 +202,10 @@
     renderRequest += 1;
     previewImage.removeAttribute("src");
     previewImage.classList.add("hidden");
+    previewImage.classList.remove("grayscale-preview");
     token = null;
+    printSubmitted = false;
+    selectedPages = [];
     pageCount = 0;
     currentPage = 0;
   }
@@ -190,6 +228,13 @@
   finishButton.addEventListener("click", () => {
     void finishTransaction();
   });
+  thankYouButton.addEventListener("click", returnToHome);
 
-  window.printingUI = { show, hide };
+  window.printingUI = {
+    show,
+    hide,
+    printAfterInactivity() {
+      return printSubmitted ? finishTransaction() : printDocument();
+    },
+  };
 })();

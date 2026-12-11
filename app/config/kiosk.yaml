@@ -1,5 +1,5 @@
 fullscreen: true
-idle_timeout_seconds: 180
+idle_timeout_seconds: 310
 supported_extensions:
   - .pdf
 max_document_bytes: 52428800

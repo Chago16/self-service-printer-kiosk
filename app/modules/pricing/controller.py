@@ -8,6 +8,7 @@ from app.document_processing.pdf.analyzer import analyze_pdf
 from app.document_processing.pdf.validator import validate_pdf_path
 from app.modules.pricing.calculator import calculate_pricing
 from app.modules.pricing.models import PricingResult
+from app.modules.pricing.rounding import round_to_nearest_half_peso
 from app.modules.pricing.summary import PricingSummary, build_pricing_summary
 
 
@@ -28,7 +29,10 @@ class PricingController:
         transaction = self.transactions.require_active()
         transaction.document_path = document_path or path
         transaction.document_name = transaction.document_path.name
-        transaction.amount_due = result.amount_due
+        payable_amount = round_to_nearest_half_peso(result.amount_due)
+        transaction.original_printing_cost = result.amount_due
+        transaction.rounding_adjustment = payable_amount - result.amount_due
+        transaction.amount_due = payable_amount
         return result
 
     def quote(
@@ -38,5 +42,8 @@ class PricingController:
         color_mode: str,
     ) -> PricingSummary:
         summary = build_pricing_summary(pages, selected_page_numbers, color_mode)
-        self.transactions.require_active().amount_due = summary.grand_total
+        transaction = self.transactions.require_active()
+        transaction.original_printing_cost = summary.original_total
+        transaction.rounding_adjustment = summary.rounding_adjustment
+        transaction.amount_due = summary.grand_total
         return summary

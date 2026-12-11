@@ -227,8 +227,16 @@
           </dl>
           <h4>Color price tiers</h4>
           <div class="pricing-color-tiers" id="pricing-color-tiers"></div>
+          <div class="pricing-cost-row">
+            <span>Original printing cost</span>
+            <strong id="pricing-original-total">₱0.00</strong>
+          </div>
+          <div class="pricing-cost-row">
+            <span>Rounding adjustment</span>
+            <strong id="pricing-rounding-adjustment">₱0.00</strong>
+          </div>
           <div class="pricing-grand-total">
-            <span>Grand total</span>
+            <span>Final payable amount</span>
             <strong id="pricing-grand-total">₱0.00</strong>
           </div>
           <button class="payment-primary-button" id="pricing-continue-payment" type="button" disabled>
@@ -244,6 +252,11 @@
           <h2 id="payment-title">Insert payment</h2>
         </div>
       </header>
+      <dl class="payment-cost-breakdown" aria-label="Payment cost breakdown">
+        <div><dt>Original printing cost</dt><dd id="payment-original-printing-cost">₱0.00</dd></div>
+        <div><dt>Rounding adjustment</dt><dd id="payment-rounding-adjustment">₱0.00</dd></div>
+        <div><dt>Final payable amount</dt><dd id="payment-final-payable">₱0.00</dd></div>
+      </dl>
       <div class="payment-amounts">
         <div class="payment-amount-card">
           <span>Required Amount</span>
@@ -307,6 +320,39 @@
         </div>
       </div>
     </dialog>
+    <dialog class="inactivity-dialog" id="inactivity-dialog" aria-labelledby="inactivity-title">
+      <div class="inactivity-dialog-content">
+        <p class="usb-eyebrow">SESSION INACTIVITY</p>
+        <h2 id="inactivity-title">Are you still there?</h2>
+        <p id="inactivity-message">Your session will return to the home screen in 5 seconds.</p>
+        <p class="inactivity-countdown" id="inactivity-countdown" aria-live="assertive">
+          Returning in <strong>5</strong> seconds.
+        </p>
+        <button class="payment-primary-button" id="inactivity-continue-button" type="button">
+          Continue Using Kiosk
+        </button>
+      </div>
+    </dialog>
+    <dialog
+      class="inactivity-dialog"
+      id="session-cleanup-dialog"
+      aria-labelledby="session-cleanup-title"
+    >
+      <div class="inactivity-dialog-content">
+        <p class="usb-eyebrow">SESSION COMPLETE</p>
+        <h2 id="session-cleanup-title">Remove your USB drive</h2>
+        <p id="session-cleanup-instructions">
+          Please unplug all USB drives from the kiosk. This screen will remain until
+          the drives are removed.
+        </p>
+        <p
+          class="session-cleanup-status"
+          id="session-cleanup-status"
+          role="status"
+          aria-live="polite"
+        ></p>
+      </div>
+    </dialog>
     <section class="printing-screen hidden" id="printing-screen" aria-labelledby="printing-title">
       <header class="printing-header">
         <div>
@@ -330,6 +376,14 @@
         <button class="payment-primary-button hidden" id="printing-finish-button" type="button">Finish</button>
       </div>
     </section>
+    <section class="thank-you-screen hidden" id="thank-you-screen" aria-labelledby="thank-you-title">
+      <p class="usb-eyebrow">PRINT COMPLETE</p>
+      <h2 id="thank-you-title">Thank you!</h2>
+      <p>Your print job is complete. You’ll return to the home screen in 5 seconds.</p>
+      <button class="payment-primary-button" id="thank-you-another-button" type="button">
+        Print Another Document
+      </button>
+    </section>
   </main>
   <script src="../assets/js/common.js"></script>
   <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
@@ -341,5 +395,7 @@
   <script src="../../modules/payment/ui/payment.js"></script>
   <script src="../../modules/printing/ui/printing.js"></script>
   <script src="../assets/js/router.js"></script>
+  <script src="../assets/js/inactivity.js"></script>
+  <script src="../assets/js/session-cleanup.js"></script>
 </body>
 </html>

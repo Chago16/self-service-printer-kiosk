@@ -18,6 +18,9 @@ window.kioskUI = {
         { once: true },
       );
     }
+    if (window.kioskInactivity) {
+      window.kioskInactivity.screenChanged(screenId);
+    }
   },
 
   callBridge(method, ...args) {

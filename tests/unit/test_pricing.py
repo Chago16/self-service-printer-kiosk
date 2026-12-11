@@ -1,8 +1,15 @@
 from decimal import Decimal
+from unittest.mock import Mock
 
 import pytest
 
+from app.config.settings import KioskSettings
+from app.core.state_machine.states import KioskState
+from app.core.transaction.manager import TransactionManager
 from app.document_processing.models import PageAnalysis
+from app.modules.payment.controller import PaymentController
+from app.modules.pricing.controller import PricingController
+from app.modules.pricing.rounding import round_to_nearest_half_peso
 from app.modules.pricing.rules import PrintCategory, classify_color_coverage, price_for
 from app.modules.pricing.summary import build_pricing_summary, parse_page_range
 
@@ -100,3 +107,47 @@ def test_pricing_summary_rejects_empty_or_out_of_range_selection() -> None:
         build_pricing_summary(pages, set(), "color")
     with pytest.raises(ValueError, match="outside this document"):
         build_pricing_summary(pages, {2}, "color")
+
+
+@pytest.mark.parametrize(
+    ("amount", "expected"),
+    [
+        ("10.01", "10.00"),
+        ("10.24", "10.00"),
+        ("10.25", "10.50"),
+        ("10.49", "10.50"),
+        ("10.50", "10.50"),
+        ("10.75", "11.00"),
+    ],
+)
+def test_round_to_nearest_half_peso_uses_half_up(
+    amount: str,
+    expected: str,
+) -> None:
+    assert round_to_nearest_half_peso(Decimal(amount)) == Decimal(expected)
+
+
+def test_pricing_rounds_selected_total_and_payment_uses_the_payable_amount() -> None:
+    pages = [
+        PageAnalysis(1, 31.25, PrintCategory.COLORED.value, Decimal("4.25")),
+        PageAnalysis(2, 75, PrintCategory.COLORED.value, Decimal("6.00")),
+    ]
+    transactions = TransactionManager()
+    transaction = transactions.create()
+    pricing = PricingController(KioskSettings(), transactions)
+
+    summary = pricing.quote(pages, {1, 2}, "color")
+
+    assert summary.original_total == Decimal("10.25")
+    assert summary.rounding_adjustment == Decimal("0.25")
+    assert summary.grand_total == Decimal("10.50")
+    assert transaction.original_printing_cost == Decimal("10.25")
+    assert transaction.rounding_adjustment == Decimal("0.25")
+    assert transaction.amount_due == Decimal("10.50")
+
+    transactions.transition(KioskState.RETRIEVAL)
+    transactions.transition(KioskState.PRICE_PROCESSING)
+    payment_service = Mock()
+    PaymentController(transactions, payment_service).start()
+
+    payment_service.start.assert_called_once_with(Decimal("10.50"))

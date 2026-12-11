@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+from collections import OrderedDict
 from pathlib import Path
 
 import pymupdf as fitz
@@ -10,6 +11,8 @@ import pymupdf as fitz
 from app.modules.retrieval.usb.service import USBRetrievalService
 
 PREVIEWABLE_EXTENSIONS = frozenset({".doc", ".docx", ".pdf"})
+PREVIEW_DPI = 96
+MAX_CACHED_PREVIEW_PAGES = 8
 
 
 class DocumentPreviewError(ValueError):
@@ -36,6 +39,7 @@ class PDFPreviewSession:
             raise DocumentPreviewError("This document contains no pages.")
 
         self.temporary_directory = temporary_directory
+        self._rendered_pages: OrderedDict[int, str] = OrderedDict()
 
     @property
     def page_count(self) -> int:
@@ -45,19 +49,30 @@ class PDFPreviewSession:
         if not 0 <= page_index < self.page_count:
             raise IndexError("Preview page is out of range.")
 
+        cached_image = self._rendered_pages.get(page_index)
+        if cached_image is not None:
+            self._rendered_pages.move_to_end(page_index)
+            return cached_image
+
         try:
             page = self.document.load_page(page_index)
             pixmap = page.get_pixmap(
-                matrix=fitz.Matrix(110 / 72, 110 / 72),
+                matrix=fitz.Matrix(PREVIEW_DPI / 72, PREVIEW_DPI / 72),
                 colorspace=fitz.csRGB,
                 alpha=False,
             )
-            return base64.b64encode(pixmap.tobytes("png")).decode("ascii")
+            image = base64.b64encode(pixmap.tobytes("png")).decode("ascii")
         except (RuntimeError, ValueError) as error:
             raise DocumentPreviewError(f"Could not render page {page_index + 1}: {error}") from error
 
+        self._rendered_pages[page_index] = image
+        if len(self._rendered_pages) > MAX_CACHED_PREVIEW_PAGES:
+            self._rendered_pages.popitem(last=False)
+        return image
+
     def close(self) -> None:
         self.document.close()
+        self._rendered_pages.clear()
         if self.temporary_directory is not None:
             self.temporary_directory.cleanup()
             self.temporary_directory = None

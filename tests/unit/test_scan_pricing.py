@@ -1,12 +1,12 @@
 import json
 import tempfile
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
 import pymupdf as fitz
 
 from app.config.settings import KioskSettings
-from app.core.state_machine.states import KioskState
 from app.modules.printing.models import PrintOptions, PrintStatus
 from app.modules.retrieval.scan.service import ScannedDocument
 from app.ui.web_bridge import KioskBridge
@@ -44,9 +44,15 @@ def test_scanned_document_uses_pricing_summary_and_cleans_up(tmp_path: Path) -> 
         selected_orientation = bridge._print_orientation
         selected_color_mode = bridge._print_color_mode
         transaction = bridge.transactions.require_active()
+        original_cost = transaction.original_printing_cost
+        rounding_adjustment = transaction.rounding_adjustment
+        final_payable = transaction.amount_due
         transaction.document_path = pdf_path
-        bridge.transactions.transition(KioskState.PAYMENT)
-        bridge.transactions.transition(KioskState.PRINTING)
+        with patch.object(bridge.payment.service, "start"):
+            bridge.payment.start()
+        transaction.amount_received = transaction.amount_due
+        with patch.object(bridge.payment.service, "confirm"):
+            payment = json.loads(bridge.confirmPayment())
         with patch.object(
             bridge.printing,
             "print_document",
@@ -66,6 +72,11 @@ def test_scanned_document_uses_pricing_summary_and_cleans_up(tmp_path: Path) -> 
     assert selected_pages == (1,)
     assert selected_orientation == "landscape"
     assert selected_color_mode == "grayscale"
+    assert original_cost == Decimal("2.00")
+    assert rounding_adjustment == Decimal("0.00")
+    assert final_payable == Decimal("2.00")
+    assert payment["selected_pages"] == [1]
+    assert payment["color_mode"] == "grayscale"
     assert print_result["completed"] is True
     print_document.assert_called_once_with(
         pdf_path,

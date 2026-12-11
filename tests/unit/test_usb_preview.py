@@ -54,6 +54,37 @@ def test_pdf_preview_renders_a_page(tmp_path: Path) -> None:
         preview.close()
 
 
+def test_pdf_preview_caches_recently_rendered_pages(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pdf_path = tmp_path / "preview.pdf"
+    create_pdf(pdf_path)
+    preview = USBDocumentPreviewService(
+        USBRetrievalService(StubUSBHardware([tmp_path])),
+        max_document_bytes=1024 * 1024,
+    ).open(pdf_path)
+    original_get_pixmap = fitz.Page.get_pixmap
+    render_count = 0
+
+    def count_render(*args: object, **kwargs: object) -> fitz.Pixmap:
+        nonlocal render_count
+        render_count += 1
+        return original_get_pixmap(*args, **kwargs)
+
+    monkeypatch.setattr(fitz.Page, "get_pixmap", count_render)
+    try:
+        first_render = preview.render_page(0)
+        second_render = preview.render_page(0)
+
+        assert first_render == second_render
+        assert render_count == 1
+    finally:
+        preview.close()
+
+    assert preview._rendered_pages == {}
+
+
 @pytest.mark.parametrize("extension", [".doc", ".docx"])
 def test_word_preview_converts_to_pdf_and_cleans_temporary_files(
     tmp_path: Path,

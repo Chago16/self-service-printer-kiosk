@@ -12,8 +12,11 @@ class Transaction:
     state: KioskState = KioskState.SELECTION
     document_path: Path | None = None
     document_name: str | None = None
+    original_printing_cost: Decimal = Decimal("0.00")
+    rounding_adjustment: Decimal = Decimal("0.00")
     amount_due: Decimal = Decimal("0.00")
     amount_received: Decimal = Decimal("0.00")
     payment_status: str = "not_started"
     print_status: str = "not_started"
+    sale_recorded: bool = False
     artifacts: dict[str, object] = field(default_factory=dict)

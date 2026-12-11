@@ -51,6 +51,15 @@
     return Number.isFinite(amount) ? `₱${amount.toFixed(2)}` : "₱0.00";
   }
 
+  function formatAdjustment(value) {
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) {
+      return "₱0.00";
+    }
+    const sign = amount > 0 ? "+" : amount < 0 ? "-" : "";
+    return `${sign}₱${Math.abs(amount).toFixed(2)}`;
+  }
+
   function pageDetection(page) {
     const coverage = Number(page.color_coverage);
     if (coverage <= 0) {
@@ -101,6 +110,10 @@
       formatPrice(summary.black_subtotal);
     document.querySelector("#pricing-color-subtotal").textContent =
       formatPrice(summary.color_subtotal);
+    document.querySelector("#pricing-original-total").textContent =
+      formatPrice(summary.original_total);
+    document.querySelector("#pricing-rounding-adjustment").textContent =
+      formatAdjustment(summary.rounding_adjustment);
     document.querySelector("#pricing-grand-total").textContent =
       formatPrice(summary.grand_total);
 
@@ -121,6 +134,13 @@
 
   function renderQuote(result) {
     state.pages = result.pages;
+    const selectedPages = state.pages.filter((page) => page.active);
+    if (
+      selectedPages.length &&
+      !selectedPages.some((page) => page.page_number === state.currentPage)
+    ) {
+      state.currentPage = selectedPages[0].page_number;
+    }
     renderBreakdown(result.summary);
     renderPageStrip();
     updatePageIndicator();
@@ -131,10 +151,21 @@
     );
   }
 
+  function navigablePages() {
+    return state.pageMode === "current"
+      ? state.pages
+      : state.pages.filter((page) => page.active);
+  }
+
   function updatePageIndicator() {
-    pageIndicator.textContent = `Page ${state.currentPage} of ${state.pages.length}`;
-    previousButton.disabled = state.currentPage <= 1;
-    nextButton.disabled = state.currentPage >= state.pages.length;
+    const pages = navigablePages();
+    const pagePosition = pages.findIndex((page) => page.page_number === state.currentPage);
+    pageIndicator.textContent =
+      state.pageMode === "custom"
+        ? `Page ${state.currentPage} of ${state.pages.length} · selected ${pagePosition + 1} of ${pages.length}`
+        : `Page ${state.currentPage} of ${state.pages.length}`;
+    previousButton.disabled = pagePosition <= 0;
+    nextButton.disabled = pagePosition < 0 || pagePosition >= pages.length - 1;
   }
 
   async function renderCurrentPage() {
@@ -149,6 +180,7 @@
 
     const request = ++state.pageRender;
     previewStage.classList.toggle("landscape", state.orientation === "landscape");
+    previewImage.classList.toggle("grayscale-preview", state.colorMode === "grayscale");
     const pageIsLandscape = Number(page.page_width) > Number(page.page_height);
     previewImage.classList.toggle(
       "rotated",
@@ -223,15 +255,16 @@
   }
 
   async function selectPage(pageNumber) {
-    if (pageNumber < 1 || pageNumber > state.pages.length) {
+    if (!navigablePages().some((page) => page.page_number === pageNumber)) {
       return;
     }
     state.currentPage = pageNumber;
     renderPageStrip();
     updatePageIndicator();
-    await renderCurrentPage();
     if (state.pageMode === "current") {
       await updateOptions();
+    } else {
+      await renderCurrentPage();
     }
   }
 
@@ -257,6 +290,7 @@
       source === "scan" ? "Back to scanner" : "Back to files";
     previewImage.removeAttribute("src");
     previewImage.classList.add("hidden");
+    previewImage.classList.remove("grayscale-preview");
     pageStrip.replaceChildren();
     setStatus("Analyzing pages and calculating the estimate...", "loading");
     setPreviewStatus("");

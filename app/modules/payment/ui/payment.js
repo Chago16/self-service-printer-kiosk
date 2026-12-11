@@ -5,6 +5,9 @@
   }
 
   const requiredAmount = document.querySelector("#payment-required-amount");
+  const originalPrintingCost = document.querySelector("#payment-original-printing-cost");
+  const roundingAdjustment = document.querySelector("#payment-rounding-adjustment");
+  const finalPayableAmount = document.querySelector("#payment-final-payable");
   const insertedAmount = document.querySelector("#payment-inserted-amount");
   const remainingAmount = document.querySelector("#payment-remaining-amount");
   const remainingCard = document.querySelector("#payment-remaining-card");
@@ -35,6 +38,15 @@
     return Number.isFinite(amount) ? `₱${amount.toFixed(2)}` : "₱0.00";
   }
 
+  function formatAdjustment(value) {
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) {
+      return "₱0.00";
+    }
+    const sign = amount > 0 ? "+" : amount < 0 ? "-" : "";
+    return `${sign}₱${Math.abs(amount).toFixed(2)}`;
+  }
+
   function setStatus(message, type = "info") {
     status.textContent = message;
     status.className = `payment-status ${type}`;
@@ -42,6 +54,9 @@
 
   function updateState(result) {
     requiredAmount.textContent = formatPrice(result.required_amount);
+    originalPrintingCost.textContent = formatPrice(result.original_printing_cost);
+    roundingAdjustment.textContent = formatAdjustment(result.rounding_adjustment);
+    finalPayableAmount.textContent = formatPrice(result.final_payable_amount);
     insertedAmount.textContent = formatPrice(result.amount_inserted);
     remainingAmount.textContent = formatPrice(result.remaining_amount);
     readyToConfirm = Boolean(result.ready_to_confirm);
@@ -108,13 +123,16 @@
     }
   }
 
-  function leavePayment(message, isError = false) {
+  function leavePayment(message, isError = false, cleanupStatus = null) {
     hide();
     if (ejectDialog.open) {
       ejectDialog.close();
     }
     window.kioskUI.show("selection");
     setSelectionMessage(message, isError);
+    if (cleanupStatus) {
+      void window.sessionCleanup.showIfNeeded(cleanupStatus);
+    }
   }
 
   function handlePaymentResponse(result) {
@@ -128,13 +146,17 @@
         updateState(result);
         showEjectDecision(event);
       } else {
-        leavePayment(event.message || "Payment cancelled. No cash was inserted.");
+        leavePayment(
+          event.message || "Payment cancelled. No cash was inserted.",
+          false,
+          result,
+        );
       }
       return;
     }
     if (result.cancelled) {
       const eventMessage = event && event.message ? event.message : "Transaction cancelled.";
-      leavePayment(eventMessage);
+      leavePayment(eventMessage, false, result);
       return;
     }
     if (result.active) {
@@ -173,6 +195,11 @@
           leavePayment(
             result.error || result.message || "Payment timed out and the transaction was cancelled.",
             Boolean(result.error),
+            result.usb_removal_required !== undefined ||
+              result.bluetooth_cleanup_error ||
+              result.usb_removal_error
+              ? result
+              : null,
           );
         });
       }
@@ -224,6 +251,10 @@
 
   async function handleEjectKey(event) {
     if (event.key !== "Enter") {
+      return;
+    }
+    const inactivityDialog = document.querySelector("#inactivity-dialog");
+    if (inactivityDialog && inactivityDialog.open) {
       return;
     }
     event.preventDefault();
@@ -289,7 +320,11 @@
         return;
       }
       const event = result.event;
-      leavePayment(event && event.message ? event.message : "Transaction cancelled.");
+      leavePayment(
+        event && event.message ? event.message : "Transaction cancelled.",
+        false,
+        result,
+      );
     } catch (error) {
       ejectMessage.textContent = `Unable to cancel transaction: ${String(error)}`;
     } finally {
@@ -341,6 +376,9 @@
     awaitingDecision = false;
     stopPolling();
     document.removeEventListener("keydown", handleEjectKey, true);
+    if (ejectDialog.open) {
+      ejectDialog.close();
+    }
   }
 
   simulationToggle.addEventListener("change", () => {

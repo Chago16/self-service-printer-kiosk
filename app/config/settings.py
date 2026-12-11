@@ -15,7 +15,7 @@ def _default_data_directory(name: str, development_path: Path) -> Path:
 
 class KioskSettings(BaseSettings):
     fullscreen: bool = True
-    idle_timeout_seconds: int = 180
+    idle_timeout_seconds: int = 310
     temp_directory: Path = Field(
         default_factory=lambda: _default_data_directory("session_data", Path("session_data"))
     )

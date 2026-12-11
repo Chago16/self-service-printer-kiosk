@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from app.document_processing.models import PageAnalysis
 from app.modules.pricing.calculator import calculate_pricing
+from app.modules.pricing.rounding import round_to_nearest_half_peso
 from app.modules.pricing.rules import PrintCategory, classify_color_coverage, price_for
 
 _COLOR_TIERS = (
@@ -43,6 +44,8 @@ class PricingSummary:
     black_subtotal: Decimal
     color_subtotal: Decimal
     color_tiers: tuple[ColorTierSubtotal, ...]
+    original_total: Decimal
+    rounding_adjustment: Decimal
     grand_total: Decimal
 
 
@@ -144,7 +147,8 @@ def build_pricing_summary(
         tier_counts[tier_index] += 1
         tier_subtotals[tier_index] += price
 
-    total = calculate_pricing(active_priced_pages).amount_due
+    original_total = calculate_pricing(active_priced_pages).amount_due
+    grand_total = round_to_nearest_half_peso(original_total)
     return PricingSummary(
         pages=tuple(page_quotes),
         total_active_pages=len(active_priced_pages),
@@ -161,5 +165,7 @@ def build_pricing_summary(
                 strict=True,
             )
         ),
-        grand_total=total,
+        original_total=original_total,
+        rounding_adjustment=grand_total - original_total,
+        grand_total=grand_total,
     )

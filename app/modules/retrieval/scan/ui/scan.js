@@ -86,6 +86,7 @@
 
   window.scanUI = {
     show: reset,
+    reset,
     showError(message) {
       setStatus(message, "error");
     },

@@ -30,6 +30,7 @@ from app.modules.retrieval.usb.preview import PDFPreviewSession, USBDocumentPrev
 from app.modules.retrieval.usb.service import USBRetrievalService
 from app.modules.selection.controller import SelectionController
 from app.services.idle_monitor import IdleMonitor
+from app.storage.audit_storage import append_audit_event
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +91,6 @@ class KioskBridge(QObject):
         self._selected_print_pages: tuple[int, ...] = ()
         self._print_orientation = "portrait"
         self._print_color_mode = "color"
-        self._cleanup_bluetooth_uploads_after_print = False
         self.channel.registerObject("kiosk", self)
         self.bluetooth.start()
 
@@ -109,6 +109,10 @@ class KioskBridge(QObject):
         if self._scan_worker is not None and self._scan_worker.isRunning():
             self._scan_worker.wait(185000)
         self._close_document_preview()
+        try:
+            self._cleanup_bluetooth_received_files()
+        except OSError:
+            logger.exception("Could not clean up Bluetooth files during application shutdown")
 
     @Slot(result=str)
     def listUsbDrives(self) -> str:
@@ -302,6 +306,14 @@ class KioskBridge(QObject):
         except (HardwareError, RuntimeError, ValueError) as error:
             return json.dumps({"error": str(error)})
 
+    @Slot(result=bool)
+    def resetPaymentIdleTimeout(self) -> bool:
+        transaction = self.transactions.current
+        if transaction is None or transaction.state is not KioskState.PAYMENT:
+            return False
+        self.payment_idle_monitor.reset()
+        return True
+
     @Slot(result=str)
     def paymentState(self) -> str:
         transaction = self.transactions.current
@@ -325,6 +337,7 @@ class KioskBridge(QObject):
                             "active": False,
                             "cancelled": True,
                             "events": [self._payment_event_payload(item) for item in events],
+                            **self._post_session_cleanup_status(),
                         }
                     )
 
@@ -335,6 +348,7 @@ class KioskBridge(QObject):
                     "active": False,
                     "cancelled": True,
                     "events": [self._payment_event_payload(item) for item in events],
+                    **self._post_session_cleanup_status(),
                 }
             )
         return self._payment_response(events=events)
@@ -379,6 +393,7 @@ class KioskBridge(QObject):
                 "active": False,
                 "cancelled": True,
                 "event": self._payment_event_payload(event),
+                **self._post_session_cleanup_status(),
             }
         )
 
@@ -404,6 +419,7 @@ class KioskBridge(QObject):
                 "active": False,
                 "cancelled": True,
                 "event": self._payment_event_payload(event),
+                **self._post_session_cleanup_status(),
             }
         )
 
@@ -421,6 +437,8 @@ class KioskBridge(QObject):
                 "event": self._payment_event_payload(event),
                 "preview_token": self._preview_token,
                 "page_count": self._preview_session.page_count if self._preview_session else 0,
+                "selected_pages": list(self._selected_print_pages),
+                "color_mode": self._print_color_mode,
                 "document_name": (
                     self._summary_document_path.name
                     if self._summary_document_path is not None
@@ -454,7 +472,6 @@ class KioskBridge(QObject):
         completed = status.status in {"completed", "submitted"}
         if completed:
             self.transactions.transition(KioskState.COMPLETION)
-            self._cleanup_bluetooth_uploads_after_print = self._summary_source == "bluetooth"
         return json.dumps(
             {
                 "status": status.status,
@@ -469,23 +486,110 @@ class KioskBridge(QObject):
         transaction = self.transactions.current
         if transaction is None or transaction.state is not KioskState.COMPLETION:
             return json.dumps({"error": "The print job has not completed."})
-        if self._cleanup_bluetooth_uploads_after_print:
+        if not transaction.sale_recorded:
             try:
-                self._cleanup_bluetooth_received_files()
+                append_audit_event(
+                    self.settings.temp_directory / "transactions.jsonl",
+                    {
+                        "event": "print_sale",
+                        "transaction_id": str(transaction.session_id),
+                        "document_name": transaction.document_name or "",
+                        "source": self._summary_source or "",
+                        "pages_printed": len(self._selected_print_pages),
+                        "original_printing_cost": f"{transaction.original_printing_cost:.2f}",
+                        "rounding_adjustment": f"{transaction.rounding_adjustment:.2f}",
+                        "final_payable_amount": f"{transaction.amount_due:.2f}",
+                        "amount_received": f"{transaction.amount_received:.2f}",
+                    },
+                )
+                transaction.sale_recorded = True
             except OSError as error:
-                logger.exception("Could not clean up Bluetooth files after printing")
+                logger.exception("Could not record completed print transaction")
                 return json.dumps(
                     {
                         "error": (
-                            "Printing finished, but Bluetooth received files could not "
-                            f"be removed: {error}"
+                            "Printing finished, but the transaction could not be recorded: "
+                            f"{error}"
                         )
                     }
                 )
+        cleanup_status = self._post_session_cleanup_status()
+        if cleanup_status["bluetooth_cleanup_error"]:
+            return json.dumps(
+                {
+                    "error": (
+                        "Printing finished, but Bluetooth received files could not "
+                        f"be removed: {cleanup_status['bluetooth_cleanup_error']}"
+                    )
+                }
+            )
         self.payment_service.reset()
         self._clear_payment_view()
         self.transactions.reset()
-        return json.dumps({"finished": True})
+        return json.dumps({"finished": True, **cleanup_status})
+
+    @Slot(result=str)
+    def checkPostSessionCleanup(self) -> str:
+        cleanup_status = self._post_session_cleanup_status()
+        return json.dumps(
+            {
+                **cleanup_status,
+                "ready": not cleanup_status["usb_removal_required"]
+                and not cleanup_status["bluetooth_cleanup_error"],
+            }
+        )
+
+    @Slot(result=str)
+    def expireInactiveSession(self) -> str:
+        if self._scan_worker is not None:
+            return json.dumps(
+                {"error": "The document scan is still in progress. Please wait for it to finish."}
+            )
+
+        transaction = self.transactions.current
+        if transaction is not None and transaction.state is KioskState.PRINTING:
+            return json.dumps(
+                {"error": "The confirmed print job must be submitted before leaving this screen."}
+            )
+        if transaction is not None and transaction.state is KioskState.COMPLETION:
+            result = json.loads(self.finishTransaction())
+            if result.get("finished"):
+                return json.dumps(
+                    {
+                        "expired": True,
+                        "returned_amount": "0.00",
+                        "usb_removal_required": result["usb_removal_required"],
+                        "usb_removal_error": result["usb_removal_error"],
+                        "bluetooth_cleanup_error": result["bluetooth_cleanup_error"],
+                    }
+                )
+            return json.dumps(result)
+        if transaction is not None and transaction.state is KioskState.PAYMENT:
+            try:
+                event = self.payment.cancel()
+            except (HardwareError, RuntimeError, ValueError) as error:
+                logger.exception("Could not return payment after kiosk inactivity")
+                return json.dumps(
+                    {
+                        "error": (
+                            "The kiosk could not confirm the cash return. Please ask a "
+                            f"kiosk attendant. Details: {error}"
+                        )
+                    }
+                )
+            returned_amount = f"{event.returned_amount:.2f}"
+        else:
+            returned_amount = "0.00"
+            self.transactions.reset()
+
+        self._clear_payment_view()
+        return json.dumps(
+            {
+                "expired": True,
+                "returned_amount": returned_amount,
+                **self._post_session_cleanup_status(),
+            }
+        )
 
     @Slot(result=str)
     def startDocumentScan(self) -> str:
@@ -587,6 +691,9 @@ class KioskBridge(QObject):
                 "status": snapshot.status,
                 "ready_to_confirm": snapshot.ready_to_confirm,
                 "overpaid": snapshot.overpaid,
+                "original_printing_cost": f"{transaction.original_printing_cost:.2f}",
+                "rounding_adjustment": f"{transaction.rounding_adjustment:.2f}",
+                "final_payable_amount": f"{transaction.amount_due:.2f}",
                 "simulation_available": self.payment_service.supports_simulation,
                 "simulation_enabled": self._payment_simulation_enabled,
                 "event": self._payment_event_payload(event) if event is not None else None,
@@ -636,6 +743,7 @@ class KioskBridge(QObject):
             return
 
         self._clear_payment_view()
+        cleanup_status = self._post_session_cleanup_status()
         self.paymentTimedOut.emit(
             json.dumps(
                 {
@@ -645,6 +753,7 @@ class KioskBridge(QObject):
                         if event.returned_amount > 0
                         else "Payment timed out and the transaction was cancelled."
                     ),
+                    **cleanup_status,
                 }
             )
         )
@@ -669,8 +778,8 @@ class KioskBridge(QObject):
 
     def _cleanup_bluetooth_received_files(self) -> None:
         directory = self.settings.uploads_directory
+        self._close_document_preview()
         if not directory.exists():
-            self._cleanup_bluetooth_uploads_after_print = False
             return
         files = tuple(
             path
@@ -678,7 +787,6 @@ class KioskBridge(QObject):
             if path.is_file()
             and not (path.name.startswith(".bluetooth-") and path.suffix == ".part")
         )
-        self._close_document_preview()
         failures = []
         for path in files:
             try:
@@ -687,7 +795,28 @@ class KioskBridge(QObject):
                 failures.append(f"{path.name}: {error}")
         if failures:
             raise OSError("; ".join(failures))
-        self._cleanup_bluetooth_uploads_after_print = False
+
+    def _post_session_cleanup_status(self) -> dict[str, object]:
+        bluetooth_cleanup_error = None
+        try:
+            self._cleanup_bluetooth_received_files()
+        except OSError as error:
+            logger.exception("Could not clean up Bluetooth received files")
+            bluetooth_cleanup_error = str(error)
+
+        usb_removal_error = None
+        try:
+            usb_removal_required = bool(self.usb.list_devices())
+        except OSError as error:
+            logger.exception("Could not check for connected USB drives")
+            usb_removal_required = True
+            usb_removal_error = str(error)
+
+        return {
+            "usb_removal_required": usb_removal_required,
+            "usb_removal_error": usb_removal_error,
+            "bluetooth_cleanup_error": bluetooth_cleanup_error,
+        }
 
     def _validate_bluetooth_document(self, path: Path) -> Path:
         root = self.settings.uploads_directory.resolve(strict=True)
@@ -738,6 +867,8 @@ class KioskBridge(QObject):
                     "colored_pages": summary.colored_pages,
                     "black_subtotal": f"{summary.black_subtotal:.2f}",
                     "color_subtotal": f"{summary.color_subtotal:.2f}",
+                    "original_total": f"{summary.original_total:.2f}",
+                    "rounding_adjustment": f"{summary.rounding_adjustment:.2f}",
                     "color_tiers": [
                         {
                             "label": tier.label,
@@ -783,7 +914,7 @@ class KioskBridge(QObject):
     @Slot(str, result=str)
     def analyzeDocument(self, path_text: str) -> str:
         try:
-            result = self.pricing.analyze(Path(path_text))
-            return f"{result.amount_due:.2f}"
+            self.pricing.analyze(Path(path_text))
+            return f"{self.transactions.require_active().amount_due:.2f}"
         except Exception as error:
             return f"ERROR:{error}"
