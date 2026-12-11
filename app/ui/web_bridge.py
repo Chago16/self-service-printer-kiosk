@@ -1,15 +1,18 @@
 import json
 import logging
 import uuid
+from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, Signal, Slot
 from PySide6.QtWebChannel import QWebChannel
 
 from app.config.settings import KioskSettings
-from app.core.errors.exceptions import HardwareError
+from app.core.errors.exceptions import HardwareError, PrinterIssueError
 from app.core.state_machine.states import KioskState
 from app.core.transaction.manager import TransactionManager
+from app.core.transaction.models import Transaction
 from app.document_processing.models import PageAnalysis
 from app.document_processing.pdf.analyzer import PDFAnalysisError
 from app.hardware.scanner.windows import WindowsWIAScanner
@@ -33,8 +36,24 @@ from app.modules.retrieval.usb.service import USBRetrievalService
 from app.modules.selection.controller import SelectionController
 from app.services.idle_monitor import IdleMonitor
 from app.storage.audit_storage import append_audit_event
+from app.storage.transaction_csv import TransactionCsvLogger
 
 logger = logging.getLogger(__name__)
+
+_PRINTER_ISSUE_MESSAGES = {
+    "paper_out": "The printer is out of paper. Please contact the kiosk attendant.",
+    "paper_jam": "A paper jam has been detected. Please contact the kiosk attendant.",
+    "offline": "The printer is currently unavailable. Please contact the kiosk attendant.",
+    "cover_open": "The printer cover is open. Please contact the kiosk attendant.",
+    "toner_low": "The printer's ink or toner is low. Please contact the kiosk attendant.",
+    "toner_out": "The printer requires ink or toner. Please contact the kiosk attendant.",
+    "not_responding": "The printer is not responding. Please contact the kiosk attendant.",
+    "print_failed": (
+        "We encountered a problem while printing your document. "
+        "Please contact the kiosk attendant."
+    ),
+    "general": "The printer requires attention. Please contact the kiosk attendant.",
+}
 
 
 class ScanWorker(QThread):
@@ -62,6 +81,9 @@ class KioskBridge(QObject):
     def __init__(self, settings: KioskSettings) -> None:
         super().__init__()
         self.settings = settings
+        self.transaction_csv_logger = TransactionCsvLogger(
+            settings.transactions_directory / "transactions.csv"
+        )
         self.channel = QWebChannel(self)
         self.transactions = TransactionManager()
         self.selection = SelectionController(self.transactions)
@@ -435,6 +457,26 @@ class KioskBridge(QObject):
         transaction = self.transactions.current
         if transaction is None or transaction.state is not KioskState.PRINTING:
             return json.dumps({"error": "Payment must be confirmed before printing."})
+        if transaction.printer_issue_code:
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    transaction.printer_issue_code,
+                )
+            )
+        if transaction.print_status != "not_started":
+            if transaction.print_status == "submitted" and transaction.print_job_token:
+                return json.dumps(
+                    {
+                        "status": "submitted",
+                        "job_token": transaction.print_job_token,
+                        "message": "The print job is already in progress.",
+                        "completed": False,
+                    }
+                )
+            return json.dumps(
+                self._printer_attention_payload(transaction, "print_failed")
+            )
         if transaction.document_path is None:
             return json.dumps({"error": "The transaction has no document to print."})
         try:
@@ -444,21 +486,157 @@ class KioskBridge(QObject):
                     page_numbers=self._selected_print_pages,
                     orientation=self._print_orientation,
                     color_mode=self._print_color_mode,
+                    job_token=str(transaction.session_id),
                 ),
             )
+        except PrinterIssueError as error:
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    error.issue_code,
+                    str(error),
+                )
+            )
         except (HardwareError, OSError, RuntimeError, ValueError) as error:
-            return json.dumps({"error": str(error)})
-        completed = status.status in {"completed", "submitted"}
-        if completed:
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    "print_failed",
+                    str(error),
+                )
+            )
+        if status.status == "completed":
+            transaction.print_status = "completed"
             self.transactions.transition(KioskState.COMPLETION)
+            return json.dumps(
+                {
+                    "status": status.status,
+                    "progress": status.progress,
+                    "message": status.message,
+                    "completed": True,
+                }
+            )
+        if status.status == "submitted" and status.job_token:
+            transaction.print_status = "submitted"
+            transaction.print_job_token = status.job_token
+            return json.dumps(
+                {
+                    "status": "submitted",
+                    "progress": status.progress,
+                    "message": status.message,
+                    "job_token": status.job_token,
+                    "completed": False,
+                }
+            )
+        return json.dumps(
+            self._printer_attention_payload(
+                transaction,
+                status.issue_code or "print_failed",
+                status.message,
+            )
+        )
+
+    @Slot(result=str)
+    def printJobStatus(self) -> str:
+        transaction = self.transactions.current
+        if (
+            transaction is None
+            or transaction.state is not KioskState.PRINTING
+            or transaction.print_status != "submitted"
+            or transaction.print_job_token is None
+        ):
+            return json.dumps({"error": "There is no active print job to monitor."})
+        try:
+            status = self.printing.get_status(transaction.print_job_token)
+        except PrinterIssueError as error:
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    error.issue_code,
+                    str(error),
+                )
+            )
+        except (HardwareError, OSError, RuntimeError, ValueError) as error:
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    "not_responding",
+                    str(error),
+                )
+            )
+
+        if status.status == "completed":
+            transaction.print_status = "completed"
+            self.transactions.transition(KioskState.COMPLETION)
+            return json.dumps(
+                {
+                    "status": "completed",
+                    "progress": 100,
+                    "message": status.message,
+                    "completed": True,
+                }
+            )
+        if status.status == "attention_required":
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    status.issue_code or "general",
+                    status.message,
+                )
+            )
+        if status.status != "submitted":
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    status.issue_code or "print_failed",
+                    status.message,
+                )
+            )
         return json.dumps(
             {
                 "status": status.status,
                 "progress": status.progress,
                 "message": status.message,
-                "completed": completed,
+                "completed": False,
             }
         )
+
+    @staticmethod
+    def _printer_attention_payload(
+        transaction: Transaction,
+        issue_code: str,
+        detail: str = "",
+    ) -> dict[str, object]:
+        transaction.print_status = "attention_required"
+        transaction.printer_issue_code = issue_code
+        if not transaction.printer_issue_logged:
+            detail_message = detail or _PRINTER_ISSUE_MESSAGES.get(
+                issue_code,
+                _PRINTER_ISSUE_MESSAGES["general"],
+            )
+            logger.error(
+                "Printer issue recorded_at=%s transaction_id=%s document=%s "
+                "amount_due=%s amount_paid=%s job_token=%s issue=%s detail=%s",
+                datetime.now().astimezone().isoformat(timespec="seconds"),
+                transaction.session_id,
+                transaction.document_name or "",
+                transaction.amount_due,
+                transaction.amount_received,
+                transaction.print_job_token or "",
+                issue_code,
+                detail_message,
+            )
+            transaction.printer_issue_logged = True
+        return {
+            "status": "attention_required",
+            "printer_attention_required": True,
+            "issue_code": issue_code,
+            "message": _PRINTER_ISSUE_MESSAGES.get(
+                issue_code,
+                _PRINTER_ISSUE_MESSAGES["general"],
+            ),
+            "completed": False,
+        }
 
     @Slot(result=str)
     def finishTransaction(self) -> str:
@@ -484,6 +662,30 @@ class KioskBridge(QObject):
                 transaction.sale_recorded = True
             except OSError as error:
                 logger.exception("Could not record completed print transaction")
+                return json.dumps(
+                    {
+                        "error": (
+                            "Printing finished, but the transaction could not be recorded: "
+                            f"{error}"
+                        )
+                    }
+                )
+        if not transaction.csv_recorded:
+            try:
+                self.transaction_csv_logger.append_transaction(
+                    transaction_id=transaction.session_id,
+                    document_name=transaction.document_name or "",
+                    total_pages=len(self._selected_print_pages),
+                    print_mode=(
+                        "Grayscale" if self._print_color_mode == "grayscale" else "Colored"
+                    ),
+                    total_amount=transaction.amount_due,
+                    amount_paid=transaction.amount_received,
+                    change_returned=Decimal("0.00"),
+                )
+                transaction.csv_recorded = True
+            except OSError as error:
+                logger.exception("Could not append completed print transaction to CSV")
                 return json.dumps(
                     {
                         "error": (

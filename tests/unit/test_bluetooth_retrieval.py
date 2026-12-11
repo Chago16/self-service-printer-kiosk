@@ -189,11 +189,15 @@ def test_packaged_paths_use_local_app_data(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     monkeypatch.delenv("KIOSK_UPLOADS_DIRECTORY", raising=False)
     monkeypatch.delenv("KIOSK_TEMP_DIRECTORY", raising=False)
+    monkeypatch.delenv("KIOSK_TRANSACTIONS_DIRECTORY", raising=False)
 
     settings = KioskSettings(_env_file=None)
 
     assert settings.uploads_directory == tmp_path / "SelfServicePrinterKiosk" / "uploads"
     assert settings.temp_directory == tmp_path / "SelfServicePrinterKiosk" / "session_data"
+    assert settings.transactions_directory == (
+        tmp_path / "SelfServicePrinterKiosk" / "transactions"
+    )
 
 
 def test_non_windows_receiver_reports_no_bluetooth(monkeypatch, tmp_path) -> None:

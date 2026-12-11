@@ -1,3 +1,4 @@
+import csv
 import json
 from decimal import Decimal
 from pathlib import Path
@@ -7,6 +8,7 @@ import pymupdf as fitz
 import pytest
 
 from app.config.settings import KioskSettings
+from app.core.errors.exceptions import PrinterIssueError
 from app.core.state_machine.states import KioskState
 from app.modules.printing.models import PrintStatus
 from app.modules.retrieval.usb.preview import PDFPreviewSession
@@ -22,6 +24,7 @@ def bridge(tmp_path: Path):
         instance = KioskBridge(
             KioskSettings(
                 temp_directory=tmp_path / "session_data",
+                transactions_directory=tmp_path / "transactions",
                 uploads_directory=tmp_path / "bluetooth_uploads",
                 payment_adapter="mock",
                 printer_adapter="mock",
@@ -80,9 +83,19 @@ def test_bluetooth_files_are_removed_after_successful_print_and_finish(
     ), patch.object(
         bridge.printing,
         "print_document",
-        return_value=PrintStatus(status="submitted", message="Print job sent."),
+        return_value=PrintStatus(
+            status="submitted",
+            message="Checking printer status.",
+            job_token="test-job",
+        ),
+    ), patch.object(
+        bridge.printing,
+        "get_status",
+        return_value=PrintStatus(status="completed", message="Printed."),
     ):
-        printed = json.loads(bridge.printDocument())
+        submitted = json.loads(bridge.printDocument())
+        assert submitted["status"] == "submitted"
+        printed = json.loads(bridge.printJobStatus())
         assert printed["completed"] is True
         assert printed_file.exists()
 
@@ -106,6 +119,18 @@ def test_bluetooth_files_are_removed_after_successful_print_and_finish(
     assert records[0]["rounding_adjustment"] == "0.25"
     assert records[0]["final_payable_amount"] == "10.50"
     assert records[0]["amount_received"] == "10.50"
+    with (bridge.settings.transactions_directory / "transactions.csv").open(
+        encoding="utf-8-sig", newline=""
+    ) as stream:
+        csv_records = list(csv.DictReader(stream))
+    assert len(csv_records) == 1
+    assert csv_records[0]["Transaction ID"] == records[0]["transaction_id"]
+    assert csv_records[0]["Document Name"] == "printed.pdf"
+    assert csv_records[0]["Total Pages"] == "1"
+    assert csv_records[0]["Print Mode"] == "Colored"
+    assert csv_records[0]["Total Amount (PHP)"] == "10.50"
+    assert csv_records[0]["Amount Paid (PHP)"] == "10.50"
+    assert csv_records[0]["Change (PHP)"] == "0.00"
 
 
 def test_any_successful_print_removes_bluetooth_receive_files(
@@ -122,9 +147,18 @@ def test_any_successful_print_removes_bluetooth_receive_files(
     with patch.object(
         bridge.printing,
         "print_document",
-        return_value=PrintStatus(status="submitted", message="Print job sent."),
+        return_value=PrintStatus(
+            status="submitted",
+            message="Checking printer status.",
+            job_token="test-job",
+        ),
+    ), patch.object(
+        bridge.printing,
+        "get_status",
+        return_value=PrintStatus(status="completed", message="Printed."),
     ):
-        assert json.loads(bridge.printDocument())["completed"] is True
+        assert json.loads(bridge.printDocument())["status"] == "submitted"
+        assert json.loads(bridge.printJobStatus())["completed"] is True
         assert json.loads(bridge.finishTransaction())["finished"] is True
 
     assert not uploaded_file.exists()
@@ -148,6 +182,7 @@ def test_cancelling_payment_cleans_bluetooth_files_and_requests_usb_removal(
     assert cancelled["usb_removal_required"] is True
     assert not uploaded_file.exists()
     assert bridge.transactions.current is None
+    assert not (bridge.settings.transactions_directory / "transactions.csv").exists()
 
 
 def test_inactivity_cleans_bluetooth_files_and_checks_for_usb_removal(
@@ -235,3 +270,149 @@ def test_failed_sale_recording_keeps_completed_transaction_for_retry(
     assert bridge.transactions.current is not None
     assert bridge.transactions.current.state is KioskState.COMPLETION
     assert not bridge.transactions.current.sale_recorded
+
+
+def test_failed_csv_recording_keeps_completed_transaction_for_retry(
+    bridge: KioskBridge,
+    tmp_path: Path,
+) -> None:
+    document = tmp_path / "paid.pdf"
+    _create_pdf(document)
+    _set_printing_state(bridge, document)
+    bridge.transactions.transition(KioskState.COMPLETION)
+
+    with patch.object(
+        bridge.transaction_csv_logger,
+        "append_transaction",
+        side_effect=OSError("disk full"),
+    ):
+        result = json.loads(bridge.finishTransaction())
+
+    assert "could not be recorded" in result["error"]
+    assert bridge.transactions.current is not None
+    assert bridge.transactions.current.state is KioskState.COMPLETION
+    assert bridge.transactions.current.sale_recorded
+    assert not bridge.transactions.current.csv_recorded
+    assert json.loads(bridge.finishTransaction())["finished"] is True
+    with (bridge.settings.transactions_directory / "transactions.csv").open(
+        encoding="utf-8-sig", newline=""
+    ) as stream:
+        assert len(list(csv.DictReader(stream))) == 1
+
+
+def test_uncompleted_print_is_not_logged_to_csv(
+    bridge: KioskBridge,
+    tmp_path: Path,
+) -> None:
+    document = tmp_path / "paid.pdf"
+    _create_pdf(document)
+    _set_printing_state(bridge, document)
+
+    with patch.object(
+        bridge.printing,
+        "print_document",
+        return_value=PrintStatus(status="failed", message="Printer failed."),
+    ):
+        assert json.loads(bridge.printDocument())["completed"] is False
+        assert "has not completed" in json.loads(bridge.finishTransaction())["error"]
+
+    assert not (bridge.settings.transactions_directory / "transactions.csv").exists()
+
+
+def test_submitted_print_waits_for_spooler_before_finalizing(
+    bridge: KioskBridge,
+    tmp_path: Path,
+) -> None:
+    document = tmp_path / "paid.pdf"
+    _create_pdf(document)
+    _set_printing_state(bridge, document)
+    transaction = bridge.transactions.require_active()
+
+    with patch.object(
+        bridge.printing,
+        "print_document",
+        return_value=PrintStatus(status="submitted", job_token="pending-job"),
+    ) as print_document, patch.object(
+        bridge.printing,
+        "get_status",
+        return_value=PrintStatus(status="submitted", message="Still printing."),
+    ):
+        submitted = json.loads(bridge.printDocument())
+        duplicate = json.loads(bridge.printDocument())
+        status = json.loads(bridge.printJobStatus())
+        finish = json.loads(bridge.finishTransaction())
+
+    assert submitted["completed"] is False
+    assert duplicate["status"] == "submitted"
+    assert status["completed"] is False
+    assert finish["error"] == "The print job has not completed."
+    print_document.assert_called_once()
+    assert bridge.transactions.current is transaction
+    assert transaction.print_status == "submitted"
+    assert not (bridge.settings.transactions_directory / "transactions.csv").exists()
+
+
+def test_printer_error_locks_paid_transaction_and_prevents_reprinting(
+    bridge: KioskBridge,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    document = tmp_path / "paid.pdf"
+    _create_pdf(document)
+    _set_printing_state(bridge, document)
+    transaction = bridge.transactions.require_active()
+
+    with patch.object(
+        bridge.printing,
+        "print_document",
+        side_effect=PrinterIssueError("paper_out", "Windows status 0x10"),
+    ) as print_document:
+        first = json.loads(bridge.printDocument())
+        second = json.loads(bridge.printDocument())
+
+    assert first["printer_attention_required"] is True
+    assert first["message"] == (
+        "The printer is out of paper. Please contact the kiosk attendant."
+    )
+    assert "Windows status" not in first["message"]
+    assert second["printer_attention_required"] is True
+    print_document.assert_called_once()
+    assert bridge.transactions.current is transaction
+    assert transaction.print_status == "attention_required"
+    assert transaction.printer_issue_code == "paper_out"
+    assert transaction.amount_received == Decimal("10.50")
+    assert str(transaction.session_id) in caplog.text
+    assert "paper_out" in caplog.text
+    assert json.loads(bridge.finishTransaction())["error"] == (
+        "The print job has not completed."
+    )
+
+
+def test_unclassified_print_error_locks_paid_transaction_and_hides_diagnostics(
+    bridge: KioskBridge,
+    tmp_path: Path,
+) -> None:
+    document = tmp_path / "paid.pdf"
+    _create_pdf(document)
+    _set_printing_state(bridge, document)
+    transaction = bridge.transactions.require_active()
+
+    with patch.object(
+        bridge.printing,
+        "print_document",
+        side_effect=RuntimeError("internal printer detail"),
+    ) as print_document:
+        first = json.loads(bridge.printDocument())
+        second = json.loads(bridge.printDocument())
+
+    assert first["printer_attention_required"] is True
+    assert first["message"] == (
+        "We encountered a problem while printing your document. "
+        "Please contact the kiosk attendant."
+    )
+    assert "internal printer detail" not in first["message"]
+    assert second["printer_attention_required"] is True
+    print_document.assert_called_once()
+    assert bridge.transactions.current is transaction
+    assert transaction.print_status == "attention_required"
+    assert transaction.amount_received == Decimal("10.50")

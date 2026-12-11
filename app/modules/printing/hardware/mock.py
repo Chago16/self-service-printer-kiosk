@@ -11,8 +11,16 @@ class MockPrinterHardware(PrinterHardwareInterface):
         options: PrintOptions | None = None,
     ) -> PrintStatus:
         if not document.is_file():
-            return PrintStatus(status="failed", message="Document not found")
+            return PrintStatus(status="failed", issue_code="print_failed")
         return PrintStatus(status="completed", progress=100, message="Mock print completed")
+
+    def get_status(self, job_token: str) -> PrintStatus:
+        return PrintStatus(
+            status="completed",
+            progress=100,
+            message="Mock print completed",
+            job_token=job_token,
+        )
 
     def cancel(self) -> None:
         return

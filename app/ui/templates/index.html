@@ -473,6 +473,28 @@
         ></p>
       </div>
     </dialog>
+    <dialog
+      class="printer-attention-dialog"
+      id="printer-attention-dialog"
+      aria-labelledby="printer-attention-title"
+      aria-describedby="printer-attention-message printer-attention-instructions"
+      aria-modal="true"
+    >
+      <div class="printer-attention-content">
+        <span class="printer-attention-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" focusable="false">
+            <path d="M24 5 3.8 40h40.4L24 5Z" />
+            <path d="M24 17v11m0 6h.01" />
+          </svg>
+        </span>
+        <h2 id="printer-attention-title">Printer Attention Required</h2>
+        <p id="printer-attention-message" role="alert" aria-live="assertive"></p>
+        <p id="printer-attention-instructions">
+          Please do not try to print again or troubleshoot the printer yourself.
+          Contact the kiosk attendant for assistance.
+        </p>
+      </div>
+    </dialog>
   </main>
   <script src="../assets/js/common.js"></script>
   <script src="qrc:///qtwebchannel/qwebchannel.js"></script>

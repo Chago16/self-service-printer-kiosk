@@ -14,6 +14,8 @@
   const printButton = document.querySelector("#printing-start-button");
   const finishButton = document.querySelector("#printing-finish-button");
   const thankYouButton = document.querySelector("#thank-you-another-button");
+  const printerAttentionDialog = document.querySelector("#printer-attention-dialog");
+  const printerAttentionMessage = document.querySelector("#printer-attention-message");
   let token = null;
   let selectedPages = [];
   let pageCount = 0;
@@ -22,6 +24,8 @@
   let busy = false;
   let visible = false;
   let printSubmitted = false;
+  let printerAttentionRequired = false;
+  let monitoringPromise = null;
   let thankYouTimer = null;
 
   function parseResult(result) {
@@ -31,6 +35,75 @@
   function setStatus(message, type = "info") {
     status.textContent = message;
     status.className = `printing-status ${type}`;
+  }
+
+  function showPrinterAttention(message) {
+    printerAttentionRequired = true;
+    printSubmitted = false;
+    printButton.disabled = true;
+    printButton.classList.add("hidden");
+    finishButton.classList.add("hidden");
+    previousButton.disabled = true;
+    nextButton.disabled = true;
+    printerAttentionMessage.textContent = message;
+    if (window.kioskInactivity) {
+      window.kioskInactivity.suspend();
+    }
+    if (!printerAttentionDialog.open) {
+      printerAttentionDialog.showModal();
+    }
+  }
+
+  async function pollPrintJob() {
+    let waitBeforeNextPoll = false;
+    while (visible && printSubmitted && !printerAttentionRequired) {
+      if (waitBeforeNextPoll) {
+        await new Promise((resolve) => window.setTimeout(resolve, 750));
+      }
+      waitBeforeNextPoll = true;
+      if (!visible || !printSubmitted || printerAttentionRequired) {
+        return false;
+      }
+
+      let result;
+      try {
+        result = parseResult(await window.kioskUI.callBridge("printJobStatus"));
+      } catch {
+        showPrinterAttention(
+          "The printer is not responding. Please contact the kiosk attendant.",
+        );
+        return false;
+      }
+
+      if (result.printer_attention_required) {
+        showPrinterAttention(result.message);
+        return false;
+      }
+      if (result.error) {
+        showPrinterAttention(
+          "The printer requires attention. Please contact the kiosk attendant.",
+        );
+        return false;
+      }
+      if (result.completed) {
+        printSubmitted = false;
+        return finishTransaction();
+      }
+      setStatus(
+        result.message || "The printer is processing your document. Please wait.",
+        "loading",
+      );
+    }
+    return false;
+  }
+
+  function monitorPrintJob() {
+    if (!monitoringPromise) {
+      monitoringPromise = pollPrintJob().finally(() => {
+        monitoringPromise = null;
+      });
+    }
+    return monitoringPromise;
   }
 
   function updatePageIndicator() {
@@ -79,47 +152,66 @@
   }
 
   async function printDocument() {
-    if (busy) {
+    if (busy || printerAttentionRequired || printSubmitted) {
       return false;
     }
     busy = true;
     printButton.disabled = true;
     setStatus("Sending the document to the printer...", "loading");
     let completed = false;
+    let submitted = false;
     try {
       const result = parseResult(await window.kioskUI.callBridge("printDocument"));
-      if (result.error) {
+      if (result.printer_attention_required) {
+        showPrinterAttention(result.message);
+      } else if (result.error) {
         setStatus(result.error, "error");
         printButton.disabled = false;
       } else if (result.completed) {
-        printSubmitted = true;
         completed = true;
         setStatus(
           result.message ||
-            (result.status === "submitted" ? "Print job sent." : "Printing completed."),
+            "Printing completed.",
           "success",
         );
         printButton.classList.add("hidden");
-      } else if (result.status === "failed") {
-        setStatus(result.message || "The printer could not complete this job.", "error");
-        printButton.disabled = false;
+      } else if (result.status === "submitted") {
+        if (!result.job_token) {
+          showPrinterAttention(
+            "The printer is not responding. Please contact the kiosk attendant.",
+          );
+        } else {
+          printSubmitted = true;
+          submitted = true;
+          printButton.classList.add("hidden");
+          setStatus(result.message || "The printer is processing your document.", "loading");
+        }
+      } else if (result.status === "failed" || result.status === "attention_required") {
+        showPrinterAttention(
+          result.message ||
+            "We encountered a problem while printing your document. Please contact the kiosk attendant.",
+        );
       } else {
         setStatus(
           result.message || "The print job was submitted. Please wait for the printer to finish.",
         );
         printButton.disabled = false;
       }
-    } catch (error) {
-      setStatus(`Unable to submit the print job: ${String(error)}`, "error");
-      printButton.disabled = false;
+    } catch {
+      showPrinterAttention(
+        "We encountered a problem while printing your document. Please contact the kiosk attendant.",
+      );
     } finally {
       busy = false;
     }
-    return completed ? finishTransaction() : false;
+    if (completed) {
+      return finishTransaction();
+    }
+    return submitted ? monitorPrintJob() : false;
   }
 
   async function finishTransaction() {
-    if (busy) {
+    if (busy || printerAttentionRequired) {
       return false;
     }
     busy = true;
@@ -164,6 +256,10 @@
 
   function show(payment) {
     visible = true;
+    printerAttentionRequired = false;
+    if (printerAttentionDialog.open) {
+      printerAttentionDialog.close();
+    }
     token = payment.preview_token || null;
     const pageTotal = Number(payment.page_count) || 0;
     printSubmitted = false;
@@ -229,12 +325,21 @@
     void finishTransaction();
   });
   thankYouButton.addEventListener("click", returnToHome);
+  printerAttentionDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+  });
 
   window.printingUI = {
     show,
     hide,
     printAfterInactivity() {
-      return printSubmitted ? finishTransaction() : printDocument();
+      if (printerAttentionRequired) {
+        return Promise.resolve(true);
+      }
+      if (printSubmitted) {
+        return monitorPrintJob();
+      }
+      return printDocument();
     },
   };
 })();

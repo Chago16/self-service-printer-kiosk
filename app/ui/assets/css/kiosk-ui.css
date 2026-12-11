@@ -1287,6 +1287,65 @@ select { padding-right: 10px; }
 .payment-eject-dialog::backdrop,
 .inactivity-dialog::backdrop { background: rgba(15, 23, 42, 0.72); }
 
+.printer-attention-dialog {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: #fff;
+  color: var(--c-ink);
+  box-shadow: var(--shadow-pop);
+}
+.printer-attention-dialog::backdrop { background: rgba(15, 23, 42, 0.78); }
+.printer-attention-content {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: clamp(12px, 2vh, 20px);
+  padding: clamp(20px, 4vh, 36px);
+  text-align: center;
+}
+.printer-attention-icon {
+  display: grid;
+  width: clamp(52px, 8vh, 72px);
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--c-danger-soft);
+  color: var(--c-danger);
+}
+.printer-attention-icon svg {
+  width: 70%;
+  height: 70%;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+.printer-attention-content h2,
+.printer-attention-content p { margin: 0; }
+.printer-attention-content h2 {
+  color: var(--c-danger);
+  font-size: var(--font-size-h2);
+}
+.printer-attention-content p {
+  max-width: 52ch;
+  color: var(--c-ink);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-body);
+  overflow-wrap: anywhere;
+}
+.printer-attention-content p:last-child {
+  color: var(--c-muted);
+  font-size: var(--font-size-secondary);
+  font-weight: var(--font-weight-regular);
+}
+
 .payment-eject-content,
 .inactivity-dialog-content { display: flex; flex-direction: column; gap: 14px; padding: clamp(20px, 3.4vh, 32px); }
 
