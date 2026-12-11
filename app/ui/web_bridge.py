@@ -24,7 +24,10 @@ from app.modules.printing.controller import PrintingController
 from app.modules.printing.hardware.factory import create_printer_hardware
 from app.modules.printing.models import PrintOptions
 from app.modules.printing.service import PrintingService
-from app.modules.retrieval.bluetooth.service import BluetoothRetrievalService
+from app.modules.retrieval.bluetooth.service import (
+    BLUETOOTH_ASSISTANCE_STATUS,
+    BluetoothRetrievalService,
+)
 from app.modules.retrieval.scan.service import ScannedDocument, ScanRetrievalService
 from app.modules.retrieval.usb.preview import PDFPreviewSession, USBDocumentPreviewService
 from app.modules.retrieval.usb.service import USBRetrievalService
@@ -908,7 +911,8 @@ class KioskBridge(QObject):
         try:
             self.bluetooth.restart()
         except HardwareError as error:
-            return f"ERROR:{error}"
+            logger.warning("Could not restart Bluetooth receiver: %s", error)
+            return BLUETOOTH_ASSISTANCE_STATUS
         return self.bluetooth.status
 
     @Slot(str, result=str)

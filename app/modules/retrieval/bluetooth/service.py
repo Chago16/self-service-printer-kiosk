@@ -1,4 +1,5 @@
 import asyncio
+import ctypes
 import logging
 import sys
 import threading
@@ -10,6 +11,9 @@ from app.core.errors.exceptions import HardwareError
 from app.modules.retrieval.bluetooth.obex import OBEXObjectPushSession
 
 logger = logging.getLogger(__name__)
+
+NO_BLUETOOTH_STATUS = "No bluetooth detected"
+BLUETOOTH_ASSISTANCE_STATUS = "Bluetooth is not activated, kindly ask for assistance."
 
 
 class BluetoothRetrievalService:
@@ -29,26 +33,39 @@ class BluetoothRetrievalService:
 
     def start(self) -> None:
         if sys.platform != "win32":
-            self._set_status("Unavailable: Bluetooth file reception requires Windows.")
+            self._set_status(NO_BLUETOOTH_STATUS)
             return
 
         if self._thread and self._thread.is_alive():
             return
 
         try:
+            if not self._has_bluetooth_radio():
+                self._set_status(NO_BLUETOOTH_STATUS)
+                return
+        except OSError:
+            logger.exception("Could not detect a Windows Bluetooth radio")
+            self._set_status(BLUETOOTH_ASSISTANCE_STATUS)
+            return
+
+        try:
             self.settings.uploads_directory.mkdir(parents=True, exist_ok=True)
-        except OSError as error:
-            self._set_status(f"Unavailable: cannot access the receive folder: {error}")
+        except OSError:
+            logger.exception("Could not access the Bluetooth receive folder")
+            self._set_status(BLUETOOTH_ASSISTANCE_STATUS)
             return
 
         self._stop_requested.clear()
         self._set_status("Bluetooth receiver is starting.")
-        self._thread = threading.Thread(target=self._run_server, name="Bluetooth OPP receiver", daemon=True)
+        self._thread = threading.Thread(
+            target=self._run_server, name="Bluetooth OPP receiver", daemon=True
+        )
         self._thread.start()
 
     def restart(self) -> None:
         self.stop()
         if self._thread and self._thread.is_alive():
+            self._set_status(BLUETOOTH_ASSISTANCE_STATUS)
             raise HardwareError("Bluetooth receiver is still stopping; try again shortly.")
         self.start()
 
@@ -64,9 +81,9 @@ class BluetoothRetrievalService:
     def _run_server(self) -> None:
         try:
             asyncio.run(self._serve())
-        except Exception as error:
+        except Exception:
             logger.exception("Bluetooth OPP receiver stopped unexpectedly")
-            self._set_status(f"Unavailable: {error}")
+            self._set_status(BLUETOOTH_ASSISTANCE_STATUS)
         finally:
             self._loop = None
             self._shutdown = None
@@ -111,9 +128,9 @@ class BluetoothRetrievalService:
                     if not shutdown.is_set():
                         try:
                             provider.start_advertising(listener, True)
-                        except Exception as error:
+                        except Exception:
                             logger.exception("Unable to resume Bluetooth OPP advertising")
-                            self._set_status(f"Unavailable: {error}")
+                            self._set_status(BLUETOOTH_ASSISTANCE_STATUS)
                         else:
                             if not self.status.startswith(
                                 (
@@ -209,6 +226,32 @@ class BluetoothRetrievalService:
     def _set_status(self, status: str) -> None:
         with self._status_lock:
             self._status = status
+
+    @staticmethod
+    def _has_bluetooth_radio() -> bool:
+        class FindRadioParams(ctypes.Structure):
+            _fields_ = [("size", ctypes.c_ulong)]
+
+        bluetooth_api = ctypes.WinDLL("bthprops.cpl", use_last_error=True)
+        find_first_radio = bluetooth_api.BluetoothFindFirstRadio
+        find_first_radio.argtypes = [
+            ctypes.POINTER(FindRadioParams),
+            ctypes.POINTER(ctypes.c_void_p),
+        ]
+        find_first_radio.restype = ctypes.c_void_p
+        close_radio_search = bluetooth_api.BluetoothFindRadioClose
+        close_radio_search.argtypes = [ctypes.c_void_p]
+        close_radio_search.restype = ctypes.c_bool
+
+        params = FindRadioParams(ctypes.sizeof(FindRadioParams))
+        radio = ctypes.c_void_p()
+        search_handle = find_first_radio(ctypes.byref(params), ctypes.byref(radio))
+        if not search_handle:
+            return False
+        try:
+            return radio.value is not None
+        finally:
+            close_radio_search(search_handle)
 
     def list_documents(self) -> list[Path]:
         directory = self.settings.uploads_directory

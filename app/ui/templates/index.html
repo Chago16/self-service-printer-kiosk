@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="../assets/css/base.css?v=ui-v1">
-  <link rel="stylesheet" href="../assets/css/kiosk-ui.css?v=ui-v1">
+  <link rel="stylesheet" href="../assets/css/kiosk-ui.css?v=ui-v2">
   <title>Printer Kiosk</title>
 </head>
 <body>
@@ -88,13 +88,20 @@
 
       <div class="screen-body">
         <section class="bluetooth-panel hidden" id="bluetooth-panel" aria-label="How to send a PDF over Bluetooth">
-          <p id="bluetooth-status" class="status-banner status-message" role="status" aria-live="polite">Starting the Bluetooth receiver...</p>
           <ol class="step-list two-up" id="bluetooth-heading">
             <li><span>Turn on Bluetooth on your phone or computer.</span></li>
             <li><span><strong>Android:</strong> open the PDF, then tap <strong>Share &gt; Bluetooth</strong>. <strong>Windows:</strong> right-click the PDF, then choose <strong>Send to &gt; Bluetooth device</strong>.</span></li>
             <li><span>Select this kiosk and approve the transfer. The first time, Windows may ask you to confirm pairing.</span></li>
             <li><span>Keep this screen open. Your PDF appears here when the transfer finishes.</span></li>
           </ol>
+          <div class="bluetooth-receiver-indicator" id="bluetooth-receiver-indicator" data-state="starting">
+            <div class="bluetooth-signal" aria-hidden="true">
+              <img src="../assets/icons/bluetooth-svgrepo-com.svg" alt="">
+            </div>
+            <p class="bluetooth-receiver-message" id="bluetooth-receiver-message" role="status" aria-live="polite">
+              Starting the Bluetooth receiver...
+            </p>
+          </div>
           <p class="note save-location bluetooth-destination">
             The kiosk listens automatically. No Windows transfer window is needed. Received files are saved in
             <code id="bluetooth-destination">Loading folder...</code>
@@ -136,19 +143,19 @@
         <div class="scan-layout">
           <ol class="step-list">
             <li><span>Make sure the Epson L3250 is turned on and connected.</span></li>
-            <li><span>Lift the lid. Place the page <strong>face down</strong> on the glass, with its corner against the arrow, then close the lid.</span></li>
+            <li><span>Lift the lid. Place the page <strong>face down in landscape orientation</strong>, aligning its lower-right corner with the marked lower-right corner of the glass. Then close the lid.</span></li>
             <li><span>Select <strong>Done</strong> to scan the page and preview it.</span></li>
           </ol>
           <figure class="scan-guide">
-            <svg viewBox="0 0 240 170" role="img" aria-label="Top view of the scanner glass. The page sits face down in the top-left corner, against the arrow.">
+            <svg viewBox="0 0 240 170" role="img" aria-label="Top view of the scanner glass. The page is in landscape orientation with its lower-right corner aligned to the marked lower-right corner.">
               <rect x="4" y="4" width="232" height="162" rx="14" fill="#eef2f6" stroke="#cbd5e1" stroke-width="2"/>
               <rect x="22" y="22" width="196" height="126" rx="6" fill="#dbeafe" fill-opacity="0.55" stroke="#94a3b8" stroke-width="2"/>
-              <path d="M22 22 L52 22 L22 52 Z" fill="#087b3f"/>
-              <rect x="34" y="34" width="86" height="106" rx="2" fill="#fff" stroke="#087b3f" stroke-width="2.5" stroke-dasharray="6 4"/>
-              <g stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"><path d="M48 56h56M48 70h56M48 84h40M48 98h56M48 112h32"/></g>
-              <text x="170" y="92" text-anchor="middle" font-size="13" fill="#536176" font-family="Inter, sans-serif">Scanner glass</text>
+              <rect x="68" y="48" width="150" height="100" rx="2" fill="#fff" stroke="#6d28d9" stroke-width="2.5" stroke-dasharray="6 4"/>
+              <g stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"><path d="M82 66h122M82 80h122M82 94h96M82 108h122M82 122h122M82 136h72"/></g>
+              <path d="M218 118 L188 148 L218 148 Z" fill="#6d28d9"/>
+              <text x="143" y="40" text-anchor="middle" font-size="11" fill="#536176" font-family="Inter, sans-serif">Scanner glass</text>
             </svg>
-            <figcaption>The corner of the page goes in the green corner.</figcaption>
+            <figcaption>Place the page in landscape with its lower-right corner against the marked corner.</figcaption>
           </figure>
         </div>
       </div>
@@ -476,7 +483,7 @@
   <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
   <script src="../assets/js/webchannel.js"></script>
   <script src="../../modules/pricing/ui/summary.js"></script>
-  <script src="../../modules/retrieval/bluetooth/ui/bluetooth.js"></script>
+  <script src="../../modules/retrieval/bluetooth/ui/bluetooth.js?v=ui-v2"></script>
   <script src="../../modules/retrieval/scan/ui/scan.js"></script>
   <script src="../../modules/retrieval/usb/ui/usb.js"></script>
   <script src="../../modules/payment/ui/payment.js"></script>

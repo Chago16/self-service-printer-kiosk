@@ -28,19 +28,19 @@
   --font-size-small: clamp(13px, 1.75vh, 15px);
 
   /* Colour */
-  --c-green: #087b3f;
-  --c-green-dark: #056331;
-  --c-green-bright: #0c8b49;
-  --c-green-soft: #eaf5ee;
-  --c-green-line: #c9dfd0;
+  --c-green: #6d28d9;
+  --c-green-dark: #5b21b6;
+  --c-green-bright: #7c3aed;
+  --c-green-soft: #f3e8ff;
+  --c-green-line: #d8b4fe;
   --c-ink: #172033;
   --c-ink-2: #334155;
   --c-muted: #536176;
   --c-line: #d7e0eb;
   --c-line-soft: #e6ecf3;
-  --c-page: #f4f7f5;
+  --c-page: #f7f5fa;
   --c-surface: #ffffff;
-  --c-band: #f7faf8;
+  --c-band: #faf8fc;
   --c-field: #f4f7fa;
   --c-danger: #a32020;
   --c-danger-soft: #fff0f0;
@@ -48,9 +48,9 @@
   --c-warn: #704300;
   --c-warn-soft: #fff7e6;
   --c-warn-line: #e3b45d;
-  --c-ok: #17613a;
-  --c-ok-soft: #e8f7ed;
-  --c-ok-line: #b9dcc6;
+  --c-ok: #5b21b6;
+  --c-ok-soft: #f3e8ff;
+  --c-ok-line: #d8b4fe;
 
   /* Shape */
   --r-sm: 10px;
@@ -69,8 +69,8 @@
   --field-h: clamp(44px, 6vh, 58px);
   --content-w: 1440px;
 
-  /* Black SVG -> --c-green-dark (#056331) */
-  --icon-green: brightness(0) saturate(100%) invert(50%) sepia(56%) saturate(643%) hue-rotate(95deg) brightness(53%);
+  /* Black SVG -> --c-green-dark (#5b21b6) */
+  --icon-green: brightness(0) saturate(100%) invert(19%) sepia(98%) saturate(2380%) hue-rotate(263deg) brightness(88%) contrast(95%);
 
   color: var(--c-ink);
   background: var(--c-page);
@@ -294,7 +294,7 @@ html, body { background: var(--c-page); }
   transform: translateY(-1px);
   border-color: var(--c-green-dark);
   background: var(--c-green-dark);
-  box-shadow: 0 6px 14px rgba(8, 123, 63, 0.24);
+  box-shadow: 0 6px 14px rgba(109, 40, 217, 0.24);
 }
 
 .payment-cancel-button {
@@ -659,7 +659,7 @@ select { padding-right: 10px; }
 .source-button:hover {
   transform: translateY(-3px);
   border-color: var(--c-green);
-  box-shadow: 0 14px 30px rgba(8, 123, 63, 0.14);
+  box-shadow: 0 14px 30px rgba(109, 40, 217, 0.14);
 }
 
 .source-button:active {
@@ -798,6 +798,64 @@ select { padding-right: 10px; }
   background: none;
 }
 
+.bluetooth-receiver-indicator {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  text-align: center;
+}
+.bluetooth-signal {
+  position: relative;
+  display: grid;
+  width: clamp(88px, 13vh, 124px);
+  aspect-ratio: 1;
+  place-items: center;
+  isolation: isolate;
+}
+.bluetooth-signal::before,
+.bluetooth-signal::after {
+  position: absolute;
+  inset: 12%;
+  border: 2px solid var(--c-green-bright);
+  border-radius: 50%;
+  content: "";
+  opacity: 0;
+  transform: scale(0.55);
+}
+.bluetooth-signal img {
+  z-index: 1;
+  display: block;
+  width: 52px;
+  height: 52px;
+  padding: 12px;
+  border-radius: 50%;
+  background: var(--c-green-soft);
+  filter: var(--icon-green);
+}
+.bluetooth-receiver-indicator:is([data-state="waiting"], [data-state="receiving"]) .bluetooth-signal::before {
+  animation: bluetooth-wave 2.4s ease-out infinite;
+}
+.bluetooth-receiver-indicator:is([data-state="waiting"], [data-state="receiving"]) .bluetooth-signal::after {
+  animation: bluetooth-wave 2.4s ease-out 1.2s infinite;
+}
+.bluetooth-receiver-message {
+  margin: 0;
+  color: var(--c-muted);
+  font-size: var(--font-size-h5);
+  font-weight: var(--font-weight-semibold);
+}
+.bluetooth-receiver-indicator[data-state="waiting"] .bluetooth-receiver-message,
+.bluetooth-receiver-indicator[data-state="receiving"] .bluetooth-receiver-message,
+.bluetooth-receiver-indicator[data-state="received"] .bluetooth-receiver-message {
+  color: var(--c-green-dark);
+}
+.bluetooth-receiver-indicator[data-state="error"] .bluetooth-receiver-message {
+  color: var(--c-danger);
+}
+
 .save-location code {
   padding: 3px 8px;
   border-radius: 8px;
@@ -901,14 +959,14 @@ select { padding-right: 10px; }
 .document-button:hover,
 .usb-entry:hover {
   transform: translateY(-2px);
-  border-color: #70a887;
-  background: #f6fbf7;
-  box-shadow: 0 7px 16px rgba(8, 123, 63, 0.1);
+  border-color: #a78bfa;
+  background: #faf7ff;
+  box-shadow: 0 7px 16px rgba(109, 40, 217, 0.1);
 }
 .document-button:active,
 .usb-entry:active { transform: translateY(0) scale(0.99); box-shadow: none; }
 .usb-entry[hidden] { display: none; }
-.usb-drive-entry { border-color: var(--c-green-line); background: #eff8f2; }
+.usb-drive-entry { border-color: var(--c-green-line); background: #f5efff; }
 
 .usb-entry-icon {
   display: grid;
@@ -1217,6 +1275,7 @@ select { padding-right: 10px; }
 /* ---------- 13. Motion + small screens ---------- */
 @keyframes ks-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
 @keyframes ks-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+@keyframes bluetooth-wave { 0% { opacity: 0.55; transform: scale(0.55); } 100% { opacity: 0; transform: scale(1.45); } }
 
 @media (max-width: 1100px) {
   .kiosk-header { grid-template-columns: 1fr auto; }
