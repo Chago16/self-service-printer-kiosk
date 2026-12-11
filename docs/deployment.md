@@ -22,4 +22,4 @@ The signing certificate must be trusted by the kiosk account. Configure that acc
 
 ## Hardware
 
-Before production deployment, replace mock payment and printer implementations with tested vendor-specific drivers. Bluetooth OPP requires a working Bluetooth adapter and one-time pairing as described in [hardware integration](./hardware-integration.md).
+Cash payment uses the ESP32 serial coin selector by default; configure its port and baud rate as described in [hardware integration](./hardware-integration.md). The printer uses the Windows adapter by default. Bluetooth OPP requires a working Bluetooth adapter and one-time pairing as described in [hardware integration](./hardware-integration.md).

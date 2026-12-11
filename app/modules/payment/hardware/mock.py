@@ -16,7 +16,7 @@ class MockPaymentHardware(PaymentHardwareInterface):
         self._locked = False
 
     @property
-    def supports_simulation(self) -> bool:
+    def supports_cash_return(self) -> bool:
         return True
 
     def start_payment(self, amount_due: Decimal) -> None:

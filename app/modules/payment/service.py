@@ -9,8 +9,8 @@ class PaymentService:
         self.hardware = hardware
 
     @property
-    def supports_simulation(self) -> bool:
-        return self.hardware.supports_simulation
+    def supports_cash_return(self) -> bool:
+        return self.hardware.supports_cash_return
 
     def start(self, amount_due: Decimal) -> None:
         self.hardware.start_payment(amount_due)

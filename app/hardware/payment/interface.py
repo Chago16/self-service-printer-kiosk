@@ -10,6 +10,10 @@ class PaymentHardwareInterface(ABC):
     def supports_simulation(self) -> bool:
         return False
 
+    @property
+    def supports_cash_return(self) -> bool:
+        return False
+
     @abstractmethod
     def start_payment(self, amount_due: Decimal) -> None:
         """Enable the acceptor for a new payment session."""

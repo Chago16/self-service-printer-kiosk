@@ -81,6 +81,19 @@ class PaymentController:
         if transaction.state is not KioskState.PAYMENT:
             raise ValueError("There is no active payment session.")
 
+        if not self.service.supports_cash_return:
+            accepted_amount = transaction.amount_received
+            self.service.abort()
+            transaction.amount_received = Decimal("0.00")
+            transaction.payment_status = "cancelled"
+            self.transactions.transition(KioskState.PRICE_PROCESSING)
+            self.transactions.reset()
+            return PaymentEvent(
+                status="cancelled",
+                message=self._cancellation_message(accepted_amount),
+                event_type=PaymentEventType.EJECTED,
+            )
+
         returned_amount = transaction.amount_received
         if hardware_triggered:
             self.service.reset()
@@ -109,19 +122,31 @@ class PaymentController:
         if transaction.state not in {KioskState.PAYMENT, KioskState.PRICE_PROCESSING}:
             raise ValueError("This transaction cannot be cancelled from its current state.")
 
-        returned_amount = transaction.amount_received
+        accepted_amount = transaction.amount_received
         self.service.abort()
         if transaction.state is KioskState.PAYMENT:
             self.transactions.transition(KioskState.PRICE_PROCESSING)
         transaction.amount_received = Decimal("0.00")
         transaction.payment_status = "cancelled"
         self.transactions.reset()
+        returned_amount = (
+            accepted_amount if self.service.supports_cash_return else Decimal("0.00")
+        )
         return PaymentEvent(
             status="cancelled",
-            message=f"Returning ₱{returned_amount:.2f}." if returned_amount > 0 else "Transaction cancelled.",
+            message=(
+                f"Returning ₱{returned_amount:.2f}."
+                if returned_amount > 0
+                else self._cancellation_message(accepted_amount)
+            ),
             event_type=PaymentEventType.SESSION_RESET,
             returned_amount=returned_amount,
         )
+
+    def _cancellation_message(self, accepted_amount: Decimal) -> str:
+        if accepted_amount > 0:
+            return f"Payment cancelled. ₱{accepted_amount:.2f} in accepted coins cannot be refunded."
+        return "Transaction cancelled. No cash was inserted."
 
     def confirm(self) -> PaymentEvent:
         transaction = self.transactions.require_active()

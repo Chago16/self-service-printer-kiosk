@@ -14,15 +14,13 @@
   const remainingLabel = document.querySelector("#payment-remaining-label");
   const status = document.querySelector("#payment-status");
   const overpaymentWarning = document.querySelector("#payment-overpayment-warning");
-  const simulationPanel = document.querySelector("#payment-simulation-panel");
-  const simulationToggle = document.querySelector("#payment-simulation-toggle");
-  const cashControls = document.querySelector("#payment-cash-controls");
+  const nonrefundableWarning = document.querySelector("#payment-nonrefundable-warning");
+  const ejectInstructions = document.querySelector(".payment-eject-instructions");
   const confirmButton = document.querySelector("#payment-confirm-button");
   const ejectDialog = document.querySelector("#payment-eject-dialog");
   const ejectMessage = document.querySelector("#payment-eject-message");
   let visible = false;
   let readyToConfirm = false;
-  let simulationEnabled = false;
   let busy = false;
   let awaitingDecision = false;
   let pollInProgress = false;
@@ -60,15 +58,16 @@
     insertedAmount.textContent = formatPrice(result.amount_inserted);
     remainingAmount.textContent = formatPrice(result.remaining_amount);
     readyToConfirm = Boolean(result.ready_to_confirm);
-    simulationEnabled = Boolean(result.simulation_enabled);
-    simulationToggle.checked = simulationEnabled;
-    simulationPanel.classList.toggle("hidden", !result.simulation_available);
-    cashControls.classList.toggle("hidden", !simulationEnabled);
     remainingCard.classList.toggle("ready", readyToConfirm);
     remainingLabel.textContent = readyToConfirm ? "Status" : "Remaining";
     remainingAmount.textContent = readyToConfirm ? "Ready" : formatPrice(result.remaining_amount);
     confirmButton.disabled = !readyToConfirm || busy;
     overpaymentWarning.classList.toggle("hidden", !result.overpaid);
+    const cashReturnSupported = result.cash_return_supported !== false;
+    nonrefundableWarning.classList.toggle("hidden", cashReturnSupported);
+    ejectInstructions.textContent = cashReturnSupported
+      ? "To return inserted cash or cancel, press the physical Eject trigger."
+      : "Press the physical Eject trigger to cancel. Accepted coins are not returned.";
 
     if (result.overpaid) {
       setStatus("Required amount reached. Extra funds will not be refunded after confirmation.", "ready");
@@ -80,10 +79,6 @@
         result.status === "failed" ? "error" : "info",
       );
     }
-
-    document.querySelectorAll("[data-denomination]").forEach((button) => {
-      button.disabled = !simulationEnabled || busy;
-    });
   }
 
   function setSelectionMessage(message, isError = false) {
@@ -205,47 +200,6 @@
       }
     } catch (error) {
       setStatus(`Unable to monitor the payment timeout: ${String(error)}`, "error");
-    }
-  }
-
-  async function setSimulation(enabled) {
-    simulationToggle.disabled = true;
-    try {
-      const result = parseResult(
-        await window.kioskUI.callBridge("setMockCashEnabled", enabled),
-      );
-      if (result.error) {
-        simulationToggle.checked = simulationEnabled;
-        setStatus(result.error, "error");
-        return;
-      }
-      updateState(result);
-    } catch (error) {
-      simulationToggle.checked = simulationEnabled;
-      setStatus(`Unable to change cash simulation: ${String(error)}`, "error");
-    } finally {
-      simulationToggle.disabled = false;
-    }
-  }
-
-  async function insertCash(denomination) {
-    if (!simulationEnabled || busy) {
-      return;
-    }
-    busy = true;
-    confirmButton.disabled = true;
-    try {
-      const result = parseResult(
-        await window.kioskUI.callBridge("insertMockCash", denomination),
-      );
-      handlePaymentResponse(result);
-    } catch (error) {
-      setStatus(`Unable to simulate cash insertion: ${String(error)}`, "error");
-    } finally {
-      busy = false;
-      if (visible && !awaitingDecision) {
-        confirmButton.disabled = !readyToConfirm;
-      }
     }
   }
 
@@ -381,14 +335,6 @@
     }
   }
 
-  simulationToggle.addEventListener("change", () => {
-    void setSimulation(simulationToggle.checked);
-  });
-  document.querySelectorAll("[data-denomination]").forEach((button) => {
-    button.addEventListener("click", () => {
-      void insertCash(button.dataset.denomination);
-    });
-  });
   document.querySelector("#payment-retry-button").addEventListener("click", () => {
     void retryPayment();
   });

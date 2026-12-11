@@ -30,7 +30,9 @@ class KioskSettings(BaseSettings):
     render_dpi: int = 150
     min_color_saturation: int = 25
     min_color_value: int = 40
-    payment_adapter: str = "mock"
+    payment_adapter: str = "esp32"
+    coin_reader_port: str = "COM3"
+    coin_reader_baudrate: int = 115200
     printer_adapter: str = "windows"
     printer_name: str | None = None
 

@@ -174,9 +174,9 @@
 
       const selectionStatus = document.querySelector("#selection-status");
       const returnedAmount = Number(result.returned_amount) || 0;
-      selectionStatus.textContent = returnedAmount > 0
+      selectionStatus.textContent = result.message || (returnedAmount > 0
         ? `Session expired. ₱${returnedAmount.toFixed(2)} was returned.`
-        : "Session expired due to inactivity.";
+        : "Session expired due to inactivity.");
       selectionStatus.classList.remove("hidden", "error");
       void window.sessionCleanup.showIfNeeded(result);
     } catch (error) {

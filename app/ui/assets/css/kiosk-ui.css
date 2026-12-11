@@ -1121,26 +1121,6 @@ select { padding-right: 10px; }
 
 .payment-eject-instructions { margin: 0; color: var(--c-muted); font-size: var(--font-size-small); line-height: var(--line-height-small); }
 
-.payment-simulation { flex: 0 0 auto; padding: 10px 14px; border: 1.5px dashed #7b8ca1; border-radius: var(--r-md); background: #f8fafc; }
-.payment-simulation-toggle { display: flex; align-items: center; gap: 10px; font-size: var(--font-size-secondary); font-weight: var(--font-weight-semibold); }
-.payment-simulation-toggle input { width: 24px; height: 24px; min-height: 0; padding: 0; accent-color: var(--c-green); }
-.payment-cash-controls { margin-top: 8px; color: var(--c-muted); font-size: var(--font-size-secondary); font-weight: var(--font-weight-semibold); }
-.payment-denominations { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.payment-denominations button {
-  min-width: 64px;
-  min-height: 46px;
-  border: 1.5px solid var(--c-green);
-  border-radius: var(--r-sm);
-  background: #fff;
-  color: var(--c-ink);
-  font: inherit;
-  font-size: var(--font-size-secondary);
-  font-weight: var(--font-weight-semibold);
-  cursor: pointer;
-}
-.payment-denominations button:active:not(:disabled) { background: var(--c-green-soft); }
-.payment-denominations button:disabled { cursor: wait; opacity: 0.6; }
-
 .screen-footer .payment-primary-button { width: auto; margin: 0; }
 
 /* ---------- 10. Printing ---------- */

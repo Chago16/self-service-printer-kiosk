@@ -6,7 +6,9 @@ scanner:
   enabled: false
 payment:
   enabled: true
-  adapter: mock
+  adapter: esp32
+  coin_reader_port: COM3
+  coin_reader_baudrate: 115200
 printer:
   enabled: true
   adapter: windows

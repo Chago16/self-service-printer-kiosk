@@ -1089,57 +1089,6 @@
   line-height: var(--line-height-body);
 }
 
-.payment-simulation {
-  flex: 0 0 auto;
-  margin: 10px 0;
-  padding: 11px 13px;
-  border: 1px dashed #7b8ca1;
-  border-radius: 12px;
-  background: #f8fafc;
-}
-
-.payment-simulation-toggle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: var(--font-weight-semibold);
-}
-
-.payment-simulation-toggle input {
-  width: 22px;
-  height: 22px;
-}
-
-.payment-cash-controls {
-  margin-top: 8px;
-  color: #536176;
-  font-weight: var(--font-weight-semibold);
-}
-
-.payment-denominations {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 7px;
-}
-
-.payment-denominations button {
-  min-width: 58px;
-  min-height: 38px;
-  border: 1px solid #087b3f;
-  border-radius: 8px;
-  background: #fff;
-  color: #172033;
-  font: inherit;
-  font-weight: var(--font-weight-semibold);
-  cursor: pointer;
-}
-
-.payment-denominations button:disabled {
-  cursor: wait;
-  opacity: 0.6;
-}
-
 .payment-primary-button,
 .payment-cancel-button {
   min-height: 48px;
@@ -1471,11 +1420,6 @@
     margin: 3px 0;
     font-size: var(--font-size-small);
     line-height: var(--line-height-small);
-  }
-
-  .payment-simulation {
-    margin: 6px 0;
-    padding: 8px 10px;
   }
 
   .payment-primary-button {

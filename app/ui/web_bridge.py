@@ -1,7 +1,6 @@
 import json
 import logging
 import uuid
-from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, Signal, Slot
@@ -69,7 +68,11 @@ class KioskBridge(QObject):
         self.bluetooth = BluetoothRetrievalService(settings)
         self.pricing = PricingController(settings, self.transactions)
         self.payment_service = PaymentService(
-            create_payment_hardware(settings.payment_adapter)
+            create_payment_hardware(
+                settings.payment_adapter,
+                settings.coin_reader_port,
+                settings.coin_reader_baudrate,
+            )
         )
         self.payment = PaymentController(self.transactions, self.payment_service)
         self.printing = PrintingController(
@@ -80,7 +83,6 @@ class KioskBridge(QObject):
         )
         self.payment_idle_monitor = IdleMonitor(settings.idle_timeout_seconds)
         self.payment_idle_monitor.idle.connect(self._on_payment_timeout)
-        self._payment_simulation_enabled = False
         self._preview_session: PDFPreviewSession | None = None
         self._preview_token: str | None = None
         self._preview_source: str | None = None
@@ -300,7 +302,6 @@ class KioskBridge(QObject):
     def startPayment(self) -> str:
         try:
             event = self.payment.start()
-            self._payment_simulation_enabled = False
             self.payment_idle_monitor.start()
             return self._payment_response(event=event)
         except (HardwareError, RuntimeError, ValueError) as error:
@@ -353,29 +354,6 @@ class KioskBridge(QObject):
             )
         return self._payment_response(events=events)
 
-    @Slot(bool, result=str)
-    def setMockCashEnabled(self, enabled: bool) -> str:
-        if not self.payment_service.supports_simulation:
-            return json.dumps({"error": "Cash simulation is not available for this adapter."})
-        transaction = self.transactions.current
-        if transaction is None or transaction.state is not KioskState.PAYMENT:
-            return json.dumps({"error": "There is no active payment session."})
-        self._payment_simulation_enabled = enabled
-        self.payment_idle_monitor.reset()
-        return self._payment_response()
-
-    @Slot(str, result=str)
-    def insertMockCash(self, denomination_text: str) -> str:
-        if not self._payment_simulation_enabled:
-            return json.dumps({"error": "Enable test cash controls before simulating a deposit."})
-        try:
-            denomination = Decimal(denomination_text)
-            event = self.payment.insert_cash(denomination)
-            self.payment_idle_monitor.reset()
-            return self._payment_response(event=event)
-        except (InvalidOperation, HardwareError, RuntimeError, ValueError) as error:
-            return json.dumps({"error": str(error)})
-
     @Slot(result=str)
     def triggerPaymentEject(self) -> str:
         try:
@@ -401,7 +379,6 @@ class KioskBridge(QObject):
     def retryPayment(self) -> str:
         try:
             event = self.payment.start()
-            self._payment_simulation_enabled = False
             self.payment_idle_monitor.start()
             return self._payment_response(event=event)
         except (HardwareError, RuntimeError, ValueError) as error:
@@ -430,7 +407,6 @@ class KioskBridge(QObject):
         except (HardwareError, RuntimeError, ValueError) as error:
             return json.dumps({"error": str(error)})
         self.payment_idle_monitor.stop()
-        self._payment_simulation_enabled = False
         return json.dumps(
             {
                 "confirmed": True,
@@ -568,18 +544,24 @@ class KioskBridge(QObject):
             try:
                 event = self.payment.cancel()
             except (HardwareError, RuntimeError, ValueError) as error:
-                logger.exception("Could not return payment after kiosk inactivity")
+                logger.exception("Could not stop payment after kiosk inactivity")
                 return json.dumps(
                     {
                         "error": (
-                            "The kiosk could not confirm the cash return. Please ask a "
+                            "The kiosk could not safely stop payment. Please ask a "
                             f"kiosk attendant. Details: {error}"
                         )
                     }
                 )
             returned_amount = f"{event.returned_amount:.2f}"
+            message = (
+                f"Session expired. ₱{event.returned_amount:.2f} was returned."
+                if event.returned_amount > 0
+                else event.message
+            )
         else:
             returned_amount = "0.00"
+            message = "Session expired due to inactivity."
             self.transactions.reset()
 
         self._clear_payment_view()
@@ -587,6 +569,7 @@ class KioskBridge(QObject):
             {
                 "expired": True,
                 "returned_amount": returned_amount,
+                "message": message,
                 **self._post_session_cleanup_status(),
             }
         )
@@ -694,8 +677,7 @@ class KioskBridge(QObject):
                 "original_printing_cost": f"{transaction.original_printing_cost:.2f}",
                 "rounding_adjustment": f"{transaction.rounding_adjustment:.2f}",
                 "final_payable_amount": f"{transaction.amount_due:.2f}",
-                "simulation_available": self.payment_service.supports_simulation,
-                "simulation_enabled": self._payment_simulation_enabled,
+                "cash_return_supported": self.payment_service.supports_cash_return,
                 "event": self._payment_event_payload(event) if event is not None else None,
                 "events": [self._payment_event_payload(item) for item in events or []],
             }
@@ -714,7 +696,6 @@ class KioskBridge(QObject):
 
     def _clear_payment_view(self) -> None:
         self.payment_idle_monitor.stop()
-        self._payment_simulation_enabled = False
         self._close_document_preview()
 
     def _on_payment_timeout(self) -> None:
@@ -728,13 +709,13 @@ class KioskBridge(QObject):
         try:
             event = self.payment.cancel()
         except (HardwareError, RuntimeError, ValueError) as error:
-            logger.exception("Could not return payment after inactivity timeout")
+            logger.exception("Could not stop payment after inactivity timeout")
             self.paymentTimedOut.emit(
                 json.dumps(
                     {
                         "returned_amount": "0.00",
                         "error": (
-                            "Payment timed out, but cash return could not be confirmed. "
+                            "Payment timed out, but the kiosk could not safely stop payment. "
                             f"Please ask kiosk staff. Details: {error}"
                         ),
                     }
@@ -751,7 +732,7 @@ class KioskBridge(QObject):
                     "message": (
                         f"Payment timed out. ₱{event.returned_amount:.2f} was returned."
                         if event.returned_amount > 0
-                        else "Payment timed out and the transaction was cancelled."
+                        else event.message
                     ),
                     **cleanup_status,
                 }

@@ -23,6 +23,7 @@ def bridge(tmp_path: Path):
             KioskSettings(
                 temp_directory=tmp_path / "session_data",
                 uploads_directory=tmp_path / "bluetooth_uploads",
+                payment_adapter="mock",
                 printer_adapter="mock",
             )
         )

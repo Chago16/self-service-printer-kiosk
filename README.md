@@ -61,6 +61,6 @@ are left untouched.
 pytest
 ```
 
-Cash payment remains configured separately through `KIOSK_PAYMENT_ADAPTER`.
+Cash payment uses the ESP32 coin selector by default. Configure `KIOSK_COIN_READER_PORT` and `KIOSK_COIN_READER_BAUDRATE` for the connected device. Automated tests use the mock payment adapter.
 Document analysis and pricing use the demo's PDF analysis approach.
 
