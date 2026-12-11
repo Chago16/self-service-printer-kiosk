@@ -12,7 +12,7 @@
   let pendingRedirectPath = null;
 
   const noBluetoothMessage = "No bluetooth detected";
-  const assistanceMessage = "Bluetooth is not activated, kindly ask for assistance.";
+  const assistanceMessage = "Bluetooth not turned on, ask for assistance.";
 
   function setReceiverMessage(message, state) {
     receiverIndicator.dataset.state = state;

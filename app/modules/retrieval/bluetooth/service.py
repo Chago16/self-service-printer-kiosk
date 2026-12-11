@@ -13,7 +13,7 @@ from app.modules.retrieval.bluetooth.obex import OBEXObjectPushSession
 logger = logging.getLogger(__name__)
 
 NO_BLUETOOTH_STATUS = "No bluetooth detected"
-BLUETOOTH_ASSISTANCE_STATUS = "Bluetooth is not activated, kindly ask for assistance."
+BLUETOOTH_ASSISTANCE_STATUS = "Bluetooth not turned on, ask for assistance."
 
 
 class BluetoothRetrievalService:
