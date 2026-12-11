@@ -3,9 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="../assets/css/base.css">
-  <link rel="stylesheet" href="../assets/css/components.css">
-  <link rel="stylesheet" href="../assets/css/kiosk.css">
+  <link rel="stylesheet" href="../assets/css/base.css?v=ui-v1">
+  <link rel="stylesheet" href="../assets/css/kiosk-ui.css?v=ui-v1">
   <title>Printer Kiosk</title>
 </head>
 <body>
@@ -17,46 +16,42 @@
             <path d="M15 5h18v10H15zM11 15h26a4 4 0 0 1 4 4v13h-8v10H15V32H7V19a4 4 0 0 1 4-4zM16 28h16v10H16zM34 20h3" />
           </svg>
         </span>
-        <span class="kiosk-brand-name">Printer <strong>Kiosk</strong></span>
+        <span class="kiosk-brand-name"><strong>Printify</strong> Kiosk</span>
       </div>
-      <span class="kiosk-header-label">SELF-SERVICE PRINTING</span>
+      <ol class="kiosk-steps" aria-label="Printing steps">
+        <li data-n="1">Source</li>
+        <li data-n="2">Document</li>
+        <li data-n="3">Review</li>
+        <li data-n="4">Payment</li>
+        <li data-n="5">Print</li>
+      </ol>
+      <span class="kiosk-header-label">Self-service printing</span>
     </header>
+
+    <!-- ============ 1. CHOOSE A SOURCE ============ -->
     <section class="selection-screen" id="selection" aria-labelledby="selection-title">
       <div class="selection-heading">
-        <p class="selection-kicker">WELCOME</p>
-        <h1 id="selection-title">Print Documents</h1>
-        <p>Select how you would like to provide a document to begin.</p>
+        <h1 id="selection-title">Print documents</h1>
+        <p>Choose where your document is coming from.</p>
       </div>
       <div class="source-grid" aria-label="Choose a document source">
         <button class="source-button" data-source="usb" type="button">
           <span class="source-icon" aria-hidden="true">
-            <svg viewBox="0 0 48 48" focusable="false">
-              <path d="M24 7v25m0-25 7 7m-7-7-7 7M24 23l10-10m-10 10-10-10" />
-              <path d="M24 32H13a5 5 0 0 1 0-10h3m8 10h11a5 5 0 0 0 0-10h-3" />
-              <circle cx="24" cy="36" r="4" />
-              <circle cx="13" cy="22" r="3" />
-              <circle cx="35" cy="22" r="3" />
-            </svg>
+            <img src="../assets/icons/usb-svgrepo-com.svg" alt="">
           </span>
-          <span class="source-title">USB Drive</span>
+          <span class="source-title">USB drive</span>
           <span class="source-description">Print a PDF from your USB flash drive.</span>
         </button>
         <button class="source-button" data-source="bluetooth" type="button">
           <span class="source-icon" aria-hidden="true">
-            <svg viewBox="0 0 48 48" focusable="false">
-              <path d="m22 6 14 12-12 10 12 10L22 42V6Z" />
-              <path d="m13 14 22 20M13 34l22-20" />
-            </svg>
+            <img src="../assets/icons/bluetooth-svgrepo-com.svg" alt="">
           </span>
           <span class="source-title">Bluetooth</span>
           <span class="source-description">Send a PDF from your phone or laptop.</span>
         </button>
         <button class="source-button" data-source="scan" type="button">
           <span class="source-icon" aria-hidden="true">
-            <svg viewBox="0 0 48 48" focusable="false">
-              <path d="M10 9h28v13H10zM7 22h34v15H7zM13 37v5h22v-5M14 15h20M12 28h24" />
-              <path d="M16 32h16" />
-            </svg>
+            <img src="../assets/icons/printer-svgrepo-com.svg" alt="">
           </span>
           <span class="source-title">Scan</span>
           <span class="source-description">Place a page on the printer scanner.</span>
@@ -76,260 +71,384 @@
       </aside>
       <p class="selection-status hidden" id="selection-status" role="status" aria-live="polite"></p>
     </section>
-    <section class="retrieval-screen hidden" id="retrieval">
-      <h2 id="retrieval-title">USB Documents</h2>
-      <section class="bluetooth-panel hidden" id="bluetooth-panel" aria-labelledby="bluetooth-heading">
-        <h3 id="bluetooth-heading">Send a PDF from Android or Windows</h3>
-        <ol>
-          <li>Turn on Bluetooth on your phone or computer.</li>
-          <li>
-            Android: choose the PDF, then tap <strong>Share &gt; Bluetooth</strong>.
-            Windows: right-click the PDF, then choose <strong>Send to &gt; Bluetooth device</strong>.
-          </li>
-          <li>Select this kiosk and approve the transfer. First-time pairing may need a one-time Windows confirmation.</li>
-          <li>Keep this screen open. The PDF will appear here when the transfer finishes.</li>
-        </ol>
-        <p>The kiosk listens automatically while the app is running. No Windows transfer window is needed.</p>
-        <p>Only PDF files are available for printing.</p>
-        <p class="bluetooth-destination">
-          Received files are saved in: <code id="bluetooth-destination">Loading folder...</code>
-        </p>
-        <div class="bluetooth-actions">
-          <button class="secondary-button hidden" id="retry-bluetooth-receiver">Retry Bluetooth receiver</button>
+
+    <!-- ============ 2a. BLUETOOTH ============ -->
+    <section class="screen retrieval-screen hidden" id="retrieval">
+      <header class="screen-header">
+        <span class="screen-badge" aria-hidden="true"><img src="../assets/icons/bluetooth-svgrepo-com.svg" alt=""></span>
+        <div class="screen-heading">
+          <h2 id="retrieval-title">Bluetooth</h2>
+          <p>Send a PDF from your phone or laptop. Only PDF files can be printed.</p>
         </div>
-        <p id="bluetooth-status" class="status-message" role="status" aria-live="polite">
-          Starting the Bluetooth receiver...
-        </p>
-      </section>
-      <div id="document-list" class="document-list"></div>
-      <nav class="list-pagination hidden" id="bluetooth-pagination" aria-label="Bluetooth document pages">
-        <button class="secondary-button" id="bluetooth-page-previous" type="button">Previous</button>
-        <span id="bluetooth-page-indicator" aria-live="polite">Page 1 of 1</span>
-        <button class="secondary-button" id="bluetooth-page-next" type="button">Next</button>
-      </nav>
-      <p id="status-message" class="status-message hidden" role="status" aria-live="polite"></p>
-      <button class="secondary-button" id="back-button">Back</button>
-    </section>
-    <section class="retrieval-screen scan-screen hidden" id="scan-retrieval">
-      <header class="scan-header">
-        <p class="usb-eyebrow">DOCUMENT SCANNER</p>
-        <h2>Place your document on the scanner</h2>
-        <p>Lift the scanner lid, place one page face down on the glass, align it with the corner guide, then close the lid.</p>
+        <button class="btn secondary-button" id="back-button" type="button" aria-label="Back to home">
+          <img class="btn-icon" src="../assets/icons/home-svgrepo-com.svg" width="24" height="24" alt="">
+          <span>Home</span>
+        </button>
       </header>
-      <ol class="scan-instructions">
-        <li>Make sure the Epson L3250 is turned on and connected.</li>
-        <li>Place the page face down on the scanner glass and close the lid.</li>
-        <li>When the document is ready, select <strong>Done</strong> to scan and preview it.</li>
-      </ol>
-      <p class="scan-status" id="scan-status" role="status" aria-live="polite"></p>
-      <div class="scan-actions">
-        <button class="secondary-button" id="scan-back-button" type="button">Back to sources</button>
-        <button class="scan-primary-button" id="scan-done-button" type="button">Done</button>
-      </div>
-    </section>
-    <section class="retrieval-screen usb-screen hidden" id="usb-retrieval">
-      <header class="usb-header">
-        <div class="usb-heading">
-          <p class="usb-eyebrow">USB STORAGE</p>
-          <h2 id="usb-retrieval-title">Browse USB files</h2>
-          <p id="usb-description">
-            Choose a drive to browse folders. PDFs are currently the only files the kiosk can analyze.
+
+      <div class="screen-body">
+        <section class="bluetooth-panel hidden" id="bluetooth-panel" aria-label="How to send a PDF over Bluetooth">
+          <p id="bluetooth-status" class="status-banner status-message" role="status" aria-live="polite">Starting the Bluetooth receiver...</p>
+          <ol class="step-list two-up" id="bluetooth-heading">
+            <li><span>Turn on Bluetooth on your phone or computer.</span></li>
+            <li><span><strong>Android:</strong> open the PDF, then tap <strong>Share &gt; Bluetooth</strong>. <strong>Windows:</strong> right-click the PDF, then choose <strong>Send to &gt; Bluetooth device</strong>.</span></li>
+            <li><span>Select this kiosk and approve the transfer. The first time, Windows may ask you to confirm pairing.</span></li>
+            <li><span>Keep this screen open. Your PDF appears here when the transfer finishes.</span></li>
+          </ol>
+          <p class="note save-location bluetooth-destination">
+            The kiosk listens automatically. No Windows transfer window is needed. Received files are saved in
+            <code id="bluetooth-destination">Loading folder...</code>
           </p>
+        </section>
+
+        <div id="document-list" class="document-list"></div>
+        <p id="status-message" class="status-banner status-message hidden" role="status" aria-live="polite"></p>
+      </div>
+
+      <footer class="screen-footer">
+        <nav class="list-pagination hidden" id="bluetooth-pagination" aria-label="Bluetooth document pages">
+          <button class="btn secondary-button" id="bluetooth-page-previous" type="button">Previous</button>
+          <span id="bluetooth-page-indicator" aria-live="polite">Page 1 of 1</span>
+          <button class="btn secondary-button" id="bluetooth-page-next" type="button">Next</button>
+        </nav>
+        <div class="screen-footer-actions">
+          <button class="btn secondary-button hidden" id="retry-bluetooth-receiver" type="button">Retry Bluetooth</button>
         </div>
-        <div class="usb-actions">
-          <button class="secondary-button usb-icon-button hidden" id="usb-up-button" type="button" aria-label="Up one folder" title="Up one folder">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-              <path d="M12 19V5M5 12l7-7 7 7" />
-            </svg>
-          </button>
-          <button class="secondary-button hidden" id="usb-refresh-button" type="button">Refresh drives</button>
-          <button class="secondary-button usb-icon-button" id="usb-back-button" type="button" aria-label="Back to sources" title="Back to sources">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-              <path d="m3 10 9-7 9 7" />
-              <path d="M5 9v12h14V9M9 21v-7h6v7" />
-            </svg>
-          </button>
-        </div>
-      </header>
-      <p class="usb-location hidden" id="usb-location"></p>
-      <label class="usb-search hidden" id="usb-search-wrap" for="usb-search">
-        <span>Search this drive</span>
-        <input id="usb-search" type="search" placeholder="Type a folder or file name" autocomplete="off">
-      </label>
-      <p class="usb-status" id="usb-status" role="status" aria-live="polite"></p>
-      <div id="usb-document-list" class="document-list"></div>
-      <nav class="list-pagination hidden" id="usb-pagination" aria-label="USB item pages">
-        <button class="secondary-button" id="usb-page-previous" type="button">Previous</button>
-        <span id="usb-page-indicator" aria-live="polite">Page 1 of 1</span>
-        <button class="secondary-button" id="usb-page-next" type="button">Next</button>
-      </nav>
+      </footer>
     </section>
-    <section class="pricing-summary-screen hidden" id="pricing-summary" aria-labelledby="pricing-summary-title">
-      <header class="pricing-summary-header">
-        <div>
-          <p class="usb-eyebrow">PRINT ESTIMATE</p>
-          <h2 id="pricing-summary-title">Pricing Summary</h2>
+
+    <!-- ============ 2b. SCAN ============ -->
+    <section class="screen retrieval-screen scan-screen hidden" id="scan-retrieval">
+      <header class="screen-header">
+        <span class="screen-badge" aria-hidden="true"><img src="../assets/icons/printer-svgrepo-com.svg" alt=""></span>
+        <div class="screen-heading">
+          <h2>Scan a document</h2>
+          <p>Place one page on the scanner glass, then select Done.</p>
+        </div>
+        <button class="btn secondary-button" id="scan-back-button" type="button" aria-label="Back to home">
+          <img class="btn-icon" src="../assets/icons/home-svgrepo-com.svg" width="24" height="24" alt="">
+          <span>Home</span>
+        </button>
+      </header>
+
+      <div class="screen-body">
+        <p class="status-banner scan-status" id="scan-status" role="status" aria-live="polite"></p>
+        <div class="scan-layout">
+          <ol class="step-list">
+            <li><span>Make sure the Epson L3250 is turned on and connected.</span></li>
+            <li><span>Lift the lid. Place the page <strong>face down</strong> on the glass, with its corner against the arrow, then close the lid.</span></li>
+            <li><span>Select <strong>Done</strong> to scan the page and preview it.</span></li>
+          </ol>
+          <figure class="scan-guide">
+            <svg viewBox="0 0 240 170" role="img" aria-label="Top view of the scanner glass. The page sits face down in the top-left corner, against the arrow.">
+              <rect x="4" y="4" width="232" height="162" rx="14" fill="#eef2f6" stroke="#cbd5e1" stroke-width="2"/>
+              <rect x="22" y="22" width="196" height="126" rx="6" fill="#dbeafe" fill-opacity="0.55" stroke="#94a3b8" stroke-width="2"/>
+              <path d="M22 22 L52 22 L22 52 Z" fill="#087b3f"/>
+              <rect x="34" y="34" width="86" height="106" rx="2" fill="#fff" stroke="#087b3f" stroke-width="2.5" stroke-dasharray="6 4"/>
+              <g stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"><path d="M48 56h56M48 70h56M48 84h40M48 98h56M48 112h32"/></g>
+              <text x="170" y="92" text-anchor="middle" font-size="13" fill="#536176" font-family="Inter, sans-serif">Scanner glass</text>
+            </svg>
+            <figcaption>The corner of the page goes in the green corner.</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <footer class="screen-footer">
+        <div class="screen-footer-actions">
+          <button class="btn btn-primary screen-primary-button" id="scan-done-button" type="button">Done</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ============ 2c. USB ============ -->
+    <section class="screen retrieval-screen usb-screen hidden" id="usb-retrieval">
+      <header class="screen-header">
+        <span class="screen-badge" aria-hidden="true"><img src="../assets/icons/usb-svgrepo-com.svg" alt=""></span>
+        <div class="screen-heading">
+          <h2 id="usb-retrieval-title">Browse USB files</h2>
+          <p id="usb-description">Choose a drive to browse folders. Only PDF files can be printed.</p>
+        </div>
+        <button class="btn secondary-button" id="usb-back-button" type="button" aria-label="Back to home">
+          <img class="btn-icon" src="../assets/icons/home-svgrepo-com.svg" width="24" height="24" alt="">
+          <span>Home</span>
+        </button>
+      </header>
+
+      <div class="screen-body">
+        <div class="usb-toolbar">
+          <button class="btn secondary-button btn-icon-only hidden" id="usb-up-button" type="button" aria-label="Up one folder" title="Up one folder">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+          </button>
+          <p class="usb-location hidden" id="usb-location"></p>
+          <label class="usb-search hidden" id="usb-search-wrap" for="usb-search">
+            <span>Search this drive</span>
+            <input id="usb-search" type="search" placeholder="Search this drive" autocomplete="off">
+          </label>
+        </div>
+        <p class="status-banner usb-status" id="usb-status" role="status" aria-live="polite"></p>
+        <div id="usb-document-list" class="document-list"></div>
+      </div>
+
+      <footer class="screen-footer">
+        <nav class="list-pagination hidden" id="usb-pagination" aria-label="USB item pages">
+          <button class="btn secondary-button" id="usb-page-previous" type="button">Previous</button>
+          <span id="usb-page-indicator" aria-live="polite">Page 1 of 1</span>
+          <button class="btn secondary-button" id="usb-page-next" type="button">Next</button>
+        </nav>
+        <div class="screen-footer-actions">
+          <button class="btn secondary-button hidden" id="usb-refresh-button" type="button">Refresh drives</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ============ 3. REVIEW AND PRICE ============ -->
+    <section class="screen pricing-summary-screen hidden" id="pricing-summary" aria-labelledby="pricing-summary-title">
+      <header class="screen-header">
+        <span class="screen-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+        </span>
+        <div class="screen-heading">
+          <h2 id="pricing-summary-title">Review and price</h2>
           <p id="pricing-document-name">Preparing document...</p>
         </div>
-        <button class="secondary-button" id="pricing-back-button" type="button">Back to files</button>
+        <button class="btn secondary-button" id="pricing-back-button" type="button">Back to files</button>
       </header>
-      <p class="pricing-status" id="pricing-status" role="status" aria-live="polite"></p>
-      <div class="pricing-summary-layout">
-        <section class="pricing-options" aria-labelledby="pricing-options-title">
-          <h3 id="pricing-options-title">Print options</h3>
-          <label for="pricing-page-mode">Pages</label>
-          <select id="pricing-page-mode">
-            <option value="all">All pages</option>
-            <option value="custom">Custom range</option>
-            <option value="current">Current page only</option>
-          </select>
-          <label class="hidden" id="pricing-page-range-wrap" for="pricing-page-range">
-            Page range
-            <input id="pricing-page-range" type="text" inputmode="text" placeholder="1-3, 5" autocomplete="off">
-          </label>
-          <label for="pricing-orientation">Layout</label>
-          <select id="pricing-orientation">
-            <option value="portrait">Portrait</option>
-            <option value="landscape">Landscape</option>
-          </select>
-          <label for="pricing-color-mode">Color mode</label>
-          <select id="pricing-color-mode">
-            <option value="color">Color (detected coverage)</option>
-            <option value="grayscale">Grayscale (₱2 per page)</option>
-          </select>
-          <p class="pricing-options-note">
-            Color prices use each page's detected coverage. Grayscale applies the black-only rate to selected pages.
-          </p>
-        </section>
-        <section class="pricing-preview" aria-label="Document page preview">
-          <div class="pricing-preview-toolbar">
-            <button class="secondary-button" id="pricing-previous" type="button">Previous</button>
-            <span id="pricing-page-indicator" aria-live="polite">Page 0 of 0</span>
-            <button class="secondary-button" id="pricing-next" type="button">Next</button>
-          </div>
-          <p class="pricing-preview-status" id="pricing-preview-status" role="status" aria-live="polite"></p>
-          <div class="pricing-preview-stage" id="pricing-preview-stage">
-            <img class="hidden" id="pricing-preview-image" alt="">
-          </div>
-          <div class="pricing-page-strip" id="pricing-page-strip" aria-label="Page detection and price details"></div>
-          <p class="pricing-page-note" id="pricing-page-note">
-            Black-only or grayscale pages cost ₱2.00. Color pages are priced from ₱3.00 to ₱7.00 based on detected color coverage.
-          </p>
-        </section>
-        <aside class="pricing-breakdown" aria-labelledby="pricing-breakdown-title">
-          <h3 id="pricing-breakdown-title">Estimate breakdown</h3>
-          <dl>
-            <div><dt>Active pages</dt><dd id="pricing-active-page-count">0</dd></div>
-            <div><dt>Black-only / grayscale</dt><dd id="pricing-black-page-count">0 pages</dd></div>
-            <div><dt>Colored</dt><dd id="pricing-color-page-count">0 pages</dd></div>
-            <div><dt>Black-only subtotal</dt><dd id="pricing-black-subtotal">₱0.00</dd></div>
-            <div><dt>Color subtotal</dt><dd id="pricing-color-subtotal">₱0.00</dd></div>
-          </dl>
-          <h4>Color price tiers</h4>
-          <div class="pricing-color-tiers" id="pricing-color-tiers"></div>
-          <div class="pricing-cost-row">
-            <span>Original printing cost</span>
-            <strong id="pricing-original-total">₱0.00</strong>
-          </div>
-          <div class="pricing-cost-row">
-            <span>Rounding adjustment</span>
-            <strong id="pricing-rounding-adjustment">₱0.00</strong>
-          </div>
-          <div class="pricing-grand-total">
-            <span>Final payable amount</span>
-            <strong id="pricing-grand-total">₱0.00</strong>
-          </div>
-          <button class="payment-primary-button" id="pricing-continue-payment" type="button" disabled>
-            Continue to Payment
+
+      <div class="screen-body">
+        <p class="status-banner pricing-status" id="pricing-status" role="status" aria-live="polite"></p>
+        <div class="pricing-layout pricing-summary-layout">
+          <section class="panel pricing-options" aria-labelledby="pricing-options-title">
+            <h3 id="pricing-options-title">Print options</h3>
+            <label for="pricing-page-mode">Pages</label>
+            <select id="pricing-page-mode">
+              <option value="all">All pages</option>
+              <option value="custom">Custom range</option>
+              <option value="current">Current page only</option>
+            </select>
+            <label class="hidden" id="pricing-page-range-wrap" for="pricing-page-range">
+              Page range
+              <input id="pricing-page-range" type="text" inputmode="text" placeholder="1-3, 5" autocomplete="off">
+            </label>
+            <label for="pricing-orientation">Layout</label>
+            <select id="pricing-orientation">
+              <option value="portrait">Portrait</option>
+              <option value="landscape">Landscape</option>
+            </select>
+            <label for="pricing-color-mode">Color mode</label>
+            <select id="pricing-color-mode">
+              <option value="color">Color (detected coverage)</option>
+              <option value="grayscale">Grayscale (₱2 per page)</option>
+            </select>
+            <p class="note pricing-options-note">
+              Color prices use each page's detected coverage. Grayscale applies the black-only rate to selected pages.
+            </p>
+          </section>
+
+          <section class="panel pricing-preview" aria-label="Document page preview">
+            <div class="pricing-toolbar pricing-preview-toolbar">
+              <button class="btn secondary-button" id="pricing-previous" type="button">Previous</button>
+              <span id="pricing-page-indicator" aria-live="polite">Page 0 of 0</span>
+              <button class="btn secondary-button" id="pricing-next" type="button">Next</button>
+            </div>
+            <p class="pricing-preview-status" id="pricing-preview-status" role="status" aria-live="polite"></p>
+            <div class="pricing-preview-stage" id="pricing-preview-stage">
+              <img class="hidden" id="pricing-preview-image" alt="">
+            </div>
+            <div class="pricing-page-strip" id="pricing-page-strip" aria-label="Page detection and price details"></div>
+            <p class="pricing-page-note" id="pricing-page-note">
+              Black-only or grayscale pages cost ₱2.00. Color pages are priced from ₱3.00 to ₱7.00 based on detected color coverage.
+            </p>
+          </section>
+
+          <aside class="panel pricing-breakdown" aria-labelledby="pricing-breakdown-title">
+            <h3 id="pricing-breakdown-title">Estimate</h3>
+            <dl>
+              <div><dt>Active pages</dt><dd id="pricing-active-page-count">0</dd></div>
+              <div><dt>Black-only / grayscale</dt><dd id="pricing-black-page-count">0 pages</dd></div>
+              <div><dt>Colored</dt><dd id="pricing-color-page-count">0 pages</dd></div>
+              <div><dt>Black-only subtotal</dt><dd id="pricing-black-subtotal">₱0.00</dd></div>
+              <div><dt>Color subtotal</dt><dd id="pricing-color-subtotal">₱0.00</dd></div>
+            </dl>
+            <h4>Color price tiers</h4>
+            <div class="pricing-color-tiers" id="pricing-color-tiers"></div>
+            <div class="pricing-cost-row">
+              <span>Original printing cost</span>
+              <strong id="pricing-original-total">₱0.00</strong>
+            </div>
+            <div class="pricing-cost-row">
+              <span>Rounding adjustment</span>
+              <strong id="pricing-rounding-adjustment">₱0.00</strong>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <footer class="screen-footer">
+        <div class="pricing-grand-total">
+          <span>Final payable amount</span>
+          <strong id="pricing-grand-total">₱0.00</strong>
+        </div>
+        <div class="screen-footer-actions">
+          <button class="btn btn-primary payment-primary-button" id="pricing-continue-payment" type="button" disabled>
+            Continue to payment
           </button>
-        </aside>
-      </div>
+        </div>
+      </footer>
     </section>
-    <section class="payment-screen hidden" id="payment-screen" aria-labelledby="payment-title">
-      <header class="payment-header">
-        <div>
-          <p class="usb-eyebrow">PAYMENT</p>
+
+    <!-- ============ 4. PAYMENT ============ -->
+    <section class="screen payment-screen hidden" id="payment-screen" aria-labelledby="payment-title">
+      <header class="screen-header payment-header">
+        <span class="screen-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/></svg>
+        </span>
+        <div class="screen-heading">
           <h2 id="payment-title">Insert payment</h2>
+          <p>Insert the exact amount. This machine does not give change.</p>
         </div>
       </header>
-      <dl class="payment-cost-breakdown" aria-label="Payment cost breakdown">
-        <div><dt>Original printing cost</dt><dd id="payment-original-printing-cost">₱0.00</dd></div>
-        <div><dt>Rounding adjustment</dt><dd id="payment-rounding-adjustment">₱0.00</dd></div>
-        <div><dt>Final payable amount</dt><dd id="payment-final-payable">₱0.00</dd></div>
-      </dl>
-      <div class="payment-amounts">
-        <div class="payment-amount-card">
-          <span>Required Amount</span>
-          <strong id="payment-required-amount">₱0.00</strong>
-        </div>
-        <div class="payment-amount-card">
-          <span>Amount Inserted</span>
-          <strong id="payment-inserted-amount">₱0.00</strong>
-        </div>
-        <div class="payment-amount-card payment-remaining-card" id="payment-remaining-card">
-          <span id="payment-remaining-label">Remaining</span>
-          <strong id="payment-remaining-amount">₱0.00</strong>
-        </div>
-      </div>
-      <p class="payment-status" id="payment-status" role="status" aria-live="polite">
-        Insert the required amount to continue.
-      </p>
-      <p class="payment-no-change-warning">
-        Insert the exact amount only — this machine does not give change.
-      </p>
-      <p class="payment-overpayment-warning hidden" id="payment-overpayment-warning">
-        Extra funds are non-refundable after confirmation. Press the physical Eject button or Enter before confirming to return all inserted cash.
-      </p>
-      <p class="payment-confirmation-warning">
-        Once you select <strong>Confirm &amp; Print</strong>, payment is final and money cannot be returned.
-      </p>
-      <p class="payment-eject-instructions">
-        To return inserted cash or cancel before inserting cash, press the physical Eject trigger. Enter is the temporary keyboard simulation.
-      </p>
-      <section class="payment-simulation hidden" id="payment-simulation-panel" aria-label="Development cash simulation">
-        <label class="payment-simulation-toggle" for="payment-simulation-toggle">
-          <input id="payment-simulation-toggle" type="checkbox">
-          Enable development cash simulation (mock adapter)
-        </label>
-        <div class="payment-cash-controls hidden" id="payment-cash-controls">
-          <span>Simulate cash inserted:</span>
-          <div class="payment-denominations">
-            <button type="button" data-denomination="1">₱1</button>
-            <button type="button" data-denomination="5">₱5</button>
-            <button type="button" data-denomination="10">₱10</button>
-            <button type="button" data-denomination="20">₱20</button>
-            <button type="button" data-denomination="50">₱50</button>
-            <button type="button" data-denomination="100">₱100</button>
-            <button type="button" data-denomination="200">₱200</button>
-            <button type="button" data-denomination="500">₱500</button>
-            <button type="button" data-denomination="1000">₱1000</button>
+
+      <div class="screen-body">
+        <p class="status-banner payment-status" id="payment-status" role="status" aria-live="polite">
+          Insert the required amount to continue.
+        </p>
+        <div class="payment-layout">
+          <div class="payment-amounts">
+            <div class="payment-amount-card">
+              <span>Required amount</span>
+              <strong id="payment-required-amount">₱0.00</strong>
+            </div>
+            <div class="payment-amount-card">
+              <span>Amount inserted</span>
+              <strong id="payment-inserted-amount">₱0.00</strong>
+            </div>
+            <div class="payment-amount-card payment-remaining-card" id="payment-remaining-card">
+              <span id="payment-remaining-label">Remaining</span>
+              <strong id="payment-remaining-amount">₱0.00</strong>
+            </div>
+          </div>
+
+          <div class="payment-side">
+            <dl class="payment-cost-breakdown" aria-label="Payment cost breakdown">
+              <div><dt>Original printing cost</dt><dd id="payment-original-printing-cost">₱0.00</dd></div>
+              <div><dt>Rounding adjustment</dt><dd id="payment-rounding-adjustment">₱0.00</dd></div>
+              <div><dt>Final payable amount</dt><dd id="payment-final-payable">₱0.00</dd></div>
+            </dl>
+            <p class="payment-no-change-warning">
+              Insert the exact amount only — this machine does not give change.
+            </p>
+            <p class="payment-overpayment-warning hidden" id="payment-overpayment-warning">
+              Extra funds are non-refundable after confirmation. Press the physical Eject button or Enter before confirming to return all inserted cash.
+            </p>
+            <p class="payment-confirmation-warning">
+              Once you select <strong>Confirm &amp; Print</strong>, payment is final and money cannot be returned.
+            </p>
+            <section class="payment-simulation hidden" id="payment-simulation-panel" aria-label="Development cash simulation">
+              <label class="payment-simulation-toggle" for="payment-simulation-toggle">
+                <input id="payment-simulation-toggle" type="checkbox">
+                Enable development cash simulation (mock adapter)
+              </label>
+              <div class="payment-cash-controls hidden" id="payment-cash-controls">
+                <span>Simulate cash inserted:</span>
+                <div class="payment-denominations">
+                  <button type="button" data-denomination="1">₱1</button>
+                  <button type="button" data-denomination="5">₱5</button>
+                  <button type="button" data-denomination="10">₱10</button>
+                  <button type="button" data-denomination="20">₱20</button>
+                  <button type="button" data-denomination="50">₱50</button>
+                  <button type="button" data-denomination="100">₱100</button>
+                  <button type="button" data-denomination="200">₱200</button>
+                  <button type="button" data-denomination="500">₱500</button>
+                  <button type="button" data-denomination="1000">₱1000</button>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
-      </section>
-      <button class="payment-primary-button" id="payment-confirm-button" type="button" disabled>
-        Confirm &amp; Print
+      </div>
+
+      <footer class="screen-footer">
+        <p class="payment-eject-instructions">
+          To return inserted cash or cancel, press the physical Eject trigger. Enter is the temporary keyboard simulation.
+        </p>
+        <div class="screen-footer-actions">
+          <button class="btn btn-primary payment-primary-button" id="payment-confirm-button" type="button" disabled>
+            Confirm &amp; Print
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ============ 5. PRINT ============ -->
+    <section class="screen printing-screen hidden" id="printing-screen" aria-labelledby="printing-title">
+      <header class="screen-header printing-header">
+        <span class="screen-badge" aria-hidden="true"><img src="../assets/icons/printer-svgrepo-com.svg" alt=""></span>
+        <div class="screen-heading">
+          <h2 id="printing-title">Payment confirmed</h2>
+          <p id="printing-document-name"></p>
+        </div>
+      </header>
+
+      <div class="screen-body">
+        <div class="printing-layout">
+          <div class="printing-preview">
+            <div class="printing-preview-stage">
+              <img class="hidden" id="printing-preview-image" alt="">
+            </div>
+            <div class="printing-preview-toolbar">
+              <button class="btn secondary-button" id="printing-previous-button" type="button">Previous</button>
+              <span id="printing-page-indicator" aria-live="polite">Page 0 of 0</span>
+              <button class="btn secondary-button" id="printing-next-button" type="button">Next</button>
+            </div>
+          </div>
+          <div class="printing-side">
+            <p class="printing-payment-detail" id="printing-payment-detail"></p>
+            <p class="status-banner printing-status" id="printing-status" role="status" aria-live="polite"></p>
+            <div class="progress" aria-hidden="true"><span></span></div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="screen-footer">
+        <div class="printing-actions">
+          <button class="btn btn-primary payment-primary-button" id="printing-start-button" type="button">Print document</button>
+          <button class="btn btn-primary payment-primary-button hidden" id="printing-finish-button" type="button">Finish</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ============ 6. DONE ============ -->
+    <section class="screen thank-you-screen hidden" id="thank-you-screen" aria-labelledby="thank-you-title">
+      <span class="thank-you-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      </span>
+      <h2 id="thank-you-title">Thank you!</h2>
+      <p>Your print job is complete. Please collect your document from the tray. You’ll return to the home screen in 5 seconds.</p>
+      <button class="btn btn-primary payment-primary-button" id="thank-you-another-button" type="button">
+        Print another document
       </button>
     </section>
+
+    <!-- ============ DIALOGS ============ -->
     <dialog class="payment-eject-dialog" id="payment-eject-dialog" aria-labelledby="payment-eject-title">
       <div class="payment-eject-content">
         <h2 id="payment-eject-title">Payment returned</h2>
         <p id="payment-eject-message"></p>
         <div class="payment-eject-actions">
-          <button class="secondary-button" id="payment-retry-button" type="button">Retry Payment</button>
-          <button class="payment-cancel-button" id="payment-cancel-button" type="button">Cancel Transaction</button>
+          <button class="btn secondary-button" id="payment-retry-button" type="button">Retry payment</button>
+          <button class="payment-cancel-button" id="payment-cancel-button" type="button">Cancel transaction</button>
         </div>
       </div>
     </dialog>
     <dialog class="inactivity-dialog" id="inactivity-dialog" aria-labelledby="inactivity-title">
       <div class="inactivity-dialog-content">
-        <p class="usb-eyebrow">SESSION INACTIVITY</p>
         <h2 id="inactivity-title">Are you still there?</h2>
         <p id="inactivity-message">Your session will return to the home screen in 5 seconds.</p>
         <p class="inactivity-countdown" id="inactivity-countdown" aria-live="assertive">
           Returning in <strong>5</strong> seconds.
         </p>
-        <button class="payment-primary-button" id="inactivity-continue-button" type="button">
-          Continue Using Kiosk
+        <button class="btn btn-primary payment-primary-button" id="inactivity-continue-button" type="button">
+          Continue using kiosk
         </button>
       </div>
     </dialog>
@@ -339,7 +458,6 @@
       aria-labelledby="session-cleanup-title"
     >
       <div class="inactivity-dialog-content">
-        <p class="usb-eyebrow">SESSION COMPLETE</p>
         <h2 id="session-cleanup-title">Remove your USB drive</h2>
         <p id="session-cleanup-instructions">
           Please unplug all USB drives from the kiosk. This screen will remain until
@@ -353,37 +471,6 @@
         ></p>
       </div>
     </dialog>
-    <section class="printing-screen hidden" id="printing-screen" aria-labelledby="printing-title">
-      <header class="printing-header">
-        <div>
-          <p class="usb-eyebrow">PRINT PREVIEW</p>
-          <h2 id="printing-title">Payment confirmed</h2>
-          <p id="printing-document-name"></p>
-        </div>
-      </header>
-      <p class="printing-payment-detail" id="printing-payment-detail"></p>
-      <div class="printing-preview-toolbar">
-        <button class="secondary-button" id="printing-previous-button" type="button">Previous</button>
-        <span id="printing-page-indicator" aria-live="polite">Page 0 of 0</span>
-        <button class="secondary-button" id="printing-next-button" type="button">Next</button>
-      </div>
-      <p class="printing-status" id="printing-status" role="status" aria-live="polite"></p>
-      <div class="printing-preview-stage">
-        <img class="hidden" id="printing-preview-image" alt="">
-      </div>
-      <div class="printing-actions">
-        <button class="payment-primary-button" id="printing-start-button" type="button">Print Document</button>
-        <button class="payment-primary-button hidden" id="printing-finish-button" type="button">Finish</button>
-      </div>
-    </section>
-    <section class="thank-you-screen hidden" id="thank-you-screen" aria-labelledby="thank-you-title">
-      <p class="usb-eyebrow">PRINT COMPLETE</p>
-      <h2 id="thank-you-title">Thank you!</h2>
-      <p>Your print job is complete. You’ll return to the home screen in 5 seconds.</p>
-      <button class="payment-primary-button" id="thank-you-another-button" type="button">
-        Print Another Document
-      </button>
-    </section>
   </main>
   <script src="../assets/js/common.js"></script>
   <script src="qrc:///qtwebchannel/qwebchannel.js"></script>

@@ -27,7 +27,7 @@
   border-radius: 10px;
   background: #fff;
   color: var(--kiosk-green-dark);
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
   transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 
@@ -97,22 +97,23 @@
 .usb-eyebrow {
   margin: 0 0 8px;
   color: #087b3f;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-regular);
   letter-spacing: 0.1em;
+  line-height: var(--line-height-small);
 }
 
 .usb-heading h2 {
   margin: 0;
-  font-size: clamp(28px, 4vw, 36px);
+  font-size: var(--font-size-h2);
 }
 
 .usb-heading > p:last-child {
   max-width: 560px;
   margin: 6px 0 0;
   color: #536176;
-  font-size: 17px;
-  line-height: 1.5;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 
 .usb-actions {
@@ -126,7 +127,7 @@
   min-height: 46px;
   padding: 8px 14px;
   background: #fff;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .usb-actions .usb-icon-button {
@@ -163,8 +164,8 @@
   border-radius: 10px;
   background: #f1f5f9;
   color: #334155;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
 }
 
 .usb-search {
@@ -173,8 +174,8 @@
   flex: 0 0 auto;
   margin: 10px 0;
   color: #334155;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--font-size-secondary);
+  font-weight: var(--font-weight-regular);
 }
 
 .usb-search input {
@@ -201,8 +202,8 @@
   margin: 10px 0;
   overflow-wrap: anywhere;
   color: #536176;
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 
 .usb-status.loading {
@@ -211,12 +212,12 @@
 
 .usb-status.error {
   color: #a32020;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .usb-status.success {
   color: #17613a;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .usb-status.empty {
@@ -276,8 +277,8 @@
   border-radius: 10px;
   background: var(--kiosk-green-soft);
   color: var(--kiosk-green);
-  font-size: 30px;
-  line-height: 1;
+  font-size: var(--font-size-h2);
+  line-height: var(--line-height-small);
   text-align: center;
 }
 
@@ -289,14 +290,14 @@
 
 .usb-entry-title {
   overflow-wrap: anywhere;
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--font-size-h5);
+  font-weight: var(--font-weight-semibold);
 }
 
 .usb-entry-detail {
   overflow-wrap: anywhere;
   color: #64748b;
-  font-size: 14px;
+  font-size: var(--font-size-secondary);
 }
 
 @media (max-width: 760px) {
@@ -352,14 +353,14 @@
 
 .pricing-summary-header h2 {
   margin: 0;
-  font-size: clamp(24px, 2.5vw, 32px);
+  font-size: var(--font-size-h2);
   overflow-wrap: anywhere;
 }
 
 .pricing-summary-header #pricing-document-name {
   margin: 8px 0 0;
   color: #536176;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   overflow-wrap: anywhere;
 }
 
@@ -374,13 +375,13 @@
 .pricing-status.error,
 .pricing-preview-status.error {
   color: #a32020;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .pricing-status.success,
 .pricing-preview-status.success {
   color: #17613a;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .pricing-status.loading,
@@ -417,7 +418,7 @@
 .pricing-breakdown h3 {
   flex: 0 0 auto;
   margin: 0 0 8px;
-  font-size: 18px;
+  font-size: var(--font-size-h3);
 }
 
 .pricing-options > label {
@@ -426,8 +427,8 @@
   flex: 0 0 auto;
   margin: 10px 0 4px;
   color: #334155;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--font-size-secondary);
+  font-weight: var(--font-weight-medium);
 }
 
 .pricing-options select,
@@ -454,8 +455,8 @@
 .pricing-options-note {
   margin: auto 0 0;
   color: #536176;
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
 }
 
 .pricing-preview-toolbar {
@@ -475,9 +476,10 @@
 #pricing-page-indicator {
   min-width: 90px;
   color: #536176;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-regular);
   text-align: center;
+  line-height: var(--line-height-small);
 }
 
 .pricing-preview-toolbar button:disabled {
@@ -565,17 +567,20 @@
 
 .pricing-page-card .pricing-page-detection {
   color: #536176;
-  font-size: 11px;
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
 }
 
 .pricing-page-card .pricing-page-mode {
   color: #405167;
-  font-size: 11px;
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
 }
 
 .pricing-page-card .pricing-page-price {
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-small);
 }
 
 .pricing-page-note {
@@ -586,8 +591,8 @@
   border-radius: 6px;
   background: #eef4f9;
   color: #405167;
-  font-size: 11px;
-  line-height: 1.35;
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
 }
 
 .pricing-breakdown dl {
@@ -603,7 +608,8 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  font-size: 12px;
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
 }
 
 .pricing-breakdown dt {
@@ -612,14 +618,14 @@
 
 .pricing-breakdown dd {
   margin: 0;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
   text-align: right;
 }
 
 .pricing-breakdown h4 {
   flex: 0 0 auto;
   margin: 12px 0 6px;
-  font-size: 13px;
+  font-size: var(--font-size-h4);
 }
 
 .pricing-color-tiers {
@@ -628,7 +634,8 @@
   gap: 5px;
   overflow: hidden;
   color: #536176;
-  font-size: 12px;
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
 }
 
 .pricing-color-tiers:empty::after {
@@ -644,12 +651,13 @@
   gap: 12px;
   padding-top: 6px;
   border-top: 1px solid #d7e0eb;
-  font-size: 12px;
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
 }
 
 .pricing-cost-row span {
   color: #536176;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .pricing-cost-row strong {
@@ -668,12 +676,12 @@
 
 .pricing-grand-total span {
   color: #536176;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .pricing-grand-total strong {
   color: #172033;
-  font-size: clamp(24px, 2vw, 32px);
+  font-size: var(--font-size-h2);
 }
 
 @media (max-width: 850px) {
@@ -724,7 +732,7 @@
   .pricing-options input {
     min-height: 36px;
     padding: 6px 8px;
-    font-size: 13px;
+    font-size: var(--font-size-body);
   }
 
   .pricing-page-card {
@@ -762,14 +770,14 @@
 
 .scan-header h2 {
   margin: 0;
-  font-size: clamp(28px, 4vw, 36px);
+  font-size: var(--font-size-h2);
 }
 
 .scan-header > p:last-child {
   margin: 12px 0 0;
   color: #536176;
-  font-size: 18px;
-  line-height: 1.5;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 
 .scan-instructions {
@@ -778,8 +786,8 @@
   margin: 20px 0;
   padding-left: 28px;
   color: #334155;
-  font-size: 15px;
-  line-height: 1.4;
+  font-size: var(--font-size-secondary);
+  line-height: var(--line-height-small);
 }
 
 .scan-status {
@@ -787,8 +795,8 @@
   flex: 0 0 auto;
   margin: 12px 0;
   color: #536176;
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 
 .scan-status.loading {
@@ -797,12 +805,12 @@
 
 .scan-status.error {
   color: #a32020;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .scan-status.success {
   color: #17613a;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .scan-actions {
@@ -818,7 +826,7 @@
   min-height: 48px;
   padding: 10px 18px;
   border-radius: 10px;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .scan-actions .secondary-button {
@@ -859,28 +867,28 @@
   }
 
   .scan-header h2 {
-    font-size: 24px;
+    font-size: var(--font-size-h2);
   }
 
   .scan-header > p:last-child {
     margin-top: 8px;
-    font-size: 14px;
-    line-height: 1.3;
+    font-size: var(--font-size-secondary);
+    line-height: var(--line-height-small);
   }
 
   .scan-instructions {
     gap: 6px;
     margin: 12px 0;
     padding-left: 22px;
-    font-size: 13px;
-    line-height: 1.25;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
   }
 
   .scan-status {
     min-height: 0;
     margin: 6px 0;
-    font-size: 13px;
-    line-height: 1.3;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
   }
 
   .scan-actions .secondary-button,
@@ -894,7 +902,7 @@
   width: 100%;
   margin: 8px 0 0;
   color: #17613a;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
   text-align: center;
 }
 
@@ -929,7 +937,7 @@
 
 .thank-you-screen h2 {
   margin: 0;
-  font-size: clamp(32px, 5vw, 48px);
+  font-size: var(--font-size-h2);
 }
 
 .thank-you-screen p:not(.usb-eyebrow) {
@@ -950,7 +958,7 @@
 .payment-header h2,
 .printing-header h2 {
   margin: 0;
-  font-size: clamp(28px, 4vw, 38px);
+  font-size: var(--font-size-h2);
 }
 
 .payment-amounts {
@@ -981,15 +989,16 @@
 
 .payment-cost-breakdown dt {
   color: #536176;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-small);
 }
 
 .payment-cost-breakdown dd {
   margin: 0;
   color: #172033;
-  font-size: clamp(18px, 2.5vw, 25px);
-  font-weight: 700;
+  font-size: var(--font-size-h3);
+  font-weight: var(--font-weight-semibold);
 }
 
 .payment-amount-card {
@@ -1006,13 +1015,13 @@
 
 .payment-amount-card span {
   color: #536176;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--font-size-secondary);
+  font-weight: var(--font-weight-regular);
 }
 
 .payment-amount-card strong {
   color: #172033;
-  font-size: clamp(28px, 4vw, 38px);
+  font-size: var(--font-size-h2);
 }
 
 .payment-remaining-card.ready {
@@ -1030,8 +1039,8 @@
   flex: 0 0 auto;
   margin: 12px 0 8px;
   color: #536176;
-  font-size: 19px;
-  font-weight: 700;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-regular);
 }
 
 .payment-status.ready {
@@ -1049,15 +1058,15 @@
   margin: 7px 0;
   padding: 9px 12px;
   border-radius: 10px;
-  font-weight: 700;
-  line-height: 1.5;
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-body);
 }
 
 .payment-no-change-warning {
   border: 1px solid #d48b16;
   background: #fff7e6;
   color: #704300;
-  font-size: 15px;
+  font-size: var(--font-size-secondary);
 }
 
 .payment-overpayment-warning {
@@ -1076,8 +1085,8 @@
   flex: 0 0 auto;
   margin: 6px 0;
   color: #536176;
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-body);
 }
 
 .payment-simulation {
@@ -1093,7 +1102,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .payment-simulation-toggle input {
@@ -1104,7 +1113,7 @@
 .payment-cash-controls {
   margin-top: 8px;
   color: #536176;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .payment-denominations {
@@ -1122,7 +1131,7 @@
   background: #fff;
   color: #172033;
   font: inherit;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
 }
 
@@ -1140,8 +1149,8 @@
   background: #20834b;
   color: #fff;
   font: inherit;
-  font-size: 18px;
-  font-weight: 800;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
 }
 
@@ -1200,23 +1209,23 @@
 }
 
 .inactivity-dialog-content h2 {
-  font-size: clamp(26px, 4vw, 34px);
+  font-size: var(--font-size-h2);
 }
 
 .inactivity-dialog-content p:not(.usb-eyebrow) {
   color: #536176;
-  font-size: 18px;
-  line-height: 1.5;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 
 .inactivity-dialog-content .inactivity-countdown {
   color: #a32020;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 #session-cleanup-dialog .session-cleanup-status {
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--font-size-secondary);
+  font-weight: var(--font-weight-regular);
 }
 
 .session-cleanup-status:empty {
@@ -1243,8 +1252,8 @@
 .payment-eject-content p {
   margin: 0;
   color: #536176;
-  font-size: 18px;
-  line-height: 1.5;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 
 .payment-eject-actions {
@@ -1260,7 +1269,7 @@
   padding: 10px 14px;
   border-radius: 9px;
   font: inherit;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
 }
 
@@ -1273,7 +1282,7 @@
   padding: 10px 14px;
   border-color: #a32020;
   background: #a32020;
-  font-size: 16px;
+  font-size: var(--font-size-body);
 }
 
 .printing-header p:last-child {
@@ -1287,7 +1296,7 @@
   border-radius: 8px;
   background: #e8f7ed;
   color: #17613a;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .printing-preview-toolbar {
@@ -1312,7 +1321,7 @@
 .printing-status {
   min-height: 24px;
   color: #536176;
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
 }
 
 .printing-status.error {
@@ -1381,13 +1390,14 @@
   }
 
   .pricing-summary-header h2 {
-    font-size: 24px;
+    font-size: var(--font-size-h2);
   }
 
   .pricing-status {
     min-height: 16px;
     margin-bottom: 4px;
-    font-size: 13px;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
   }
 
   .pricing-options,
@@ -1401,7 +1411,8 @@
   }
 
   .pricing-options-note {
-    font-size: 11px;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
   }
 
   .pricing-page-note {
@@ -1421,7 +1432,7 @@
 
   .payment-header h2,
   .printing-header h2 {
-    font-size: 26px;
+    font-size: var(--font-size-h2);
   }
 
   .payment-amount-card {
@@ -1435,11 +1446,12 @@
   }
 
   .payment-cost-breakdown dt {
-    font-size: 11px;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
   }
 
   .payment-cost-breakdown dd {
-    font-size: 17px;
+    font-size: var(--font-size-h3);
   }
 
   .payment-status {
@@ -1451,12 +1463,14 @@
   .payment-confirmation-warning {
     margin: 4px 0;
     padding: 6px 9px;
-    font-size: 13px;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
   }
 
   .payment-eject-instructions {
     margin: 3px 0;
-    font-size: 12px;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
   }
 
   .payment-simulation {
@@ -1484,7 +1498,7 @@
   }
 
   .payment-header h2 {
-    font-size: 23px;
+    font-size: var(--font-size-h2);
   }
 
   .payment-amounts {
@@ -1504,25 +1518,27 @@
   }
 
   .payment-cost-breakdown dt {
-    font-size: 10px;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
   }
 
   .payment-cost-breakdown dd {
-    font-size: 15px;
+    font-size: var(--font-size-h3);
   }
 
   .payment-amount-card span {
-    font-size: 12px;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
   }
 
   .payment-amount-card strong {
-    font-size: 23px;
+    font-size: var(--font-size-h2);
   }
 
   .payment-status {
     min-height: 18px;
     margin: 5px 0;
-    font-size: 15px;
+    font-size: var(--font-size-secondary);
   }
 
   .payment-no-change-warning,
@@ -1530,14 +1546,14 @@
   .payment-confirmation-warning {
     margin: 3px 0;
     padding: 5px 8px;
-    font-size: 12px;
-    line-height: 1.3;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
   }
 
   .payment-eject-instructions {
     margin: 2px 0;
-    font-size: 11px;
-    line-height: 1.3;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
   }
 
   .payment-primary-button {

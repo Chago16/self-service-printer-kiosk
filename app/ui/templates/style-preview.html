@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="../assets/css/base.css?v=typography-v3">
+  <link rel="stylesheet" href="../assets/css/components.css?v=typography-v3">
+  <link rel="stylesheet" href="../assets/css/kiosk.css?v=typography-v3">
+  <title>Printer Kiosk — UI Style Preview</title>
+  <style>
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    body {
+      background: #f4f7f5;
+    }
+
+    #kiosk-preview-frame {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #f4f7f5;
+      pointer-events: none;
+    }
+
+    .preview-screen-control {
+      position: fixed;
+      top: 12px;
+      right: clamp(12px, 3vw, 40px);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid rgba(215, 224, 235, 0.9);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 4px 16px rgba(23, 32, 51, 0.16);
+      color: #405167;
+      font-size: var(--font-size-secondary);
+      font-weight: var(--font-weight-medium);
+      white-space: nowrap;
+    }
+
+    .preview-screen-control select {
+      max-width: min(58vw, 280px);
+      min-height: 36px;
+      padding: 6px 30px 6px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #fff;
+      color: #172033;
+      font-family: var(--font-family-ui);
+      font-size: var(--font-size-body);
+      font-weight: var(--font-weight-regular);
+      line-height: var(--line-height-body);
+    }
+
+    .preview-status {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 520px) {
+      .preview-screen-control {
+        top: 8px;
+        right: 8px;
+        gap: 5px;
+        padding: 5px 7px;
+      }
+
+      .preview-screen-control select {
+        min-height: 32px;
+        padding: 4px 24px 4px 7px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <iframe
+    id="kiosk-preview-frame"
+    title="Live kiosk interface preview"
+  ></iframe>
+  <label class="preview-screen-control" for="preview-screen-picker">
+    Preview
+    <select id="preview-screen-picker" aria-label="Choose a screen or modal to preview">
+      <option value="source">Choose a document source</option>
+      <option value="bluetooth">Bluetooth documents</option>
+      <option value="usb">USB drive browser</option>
+      <option value="scan">Scan a document</option>
+      <option value="pricing">Page preview and pricing</option>
+      <option value="payment">Payment</option>
+      <option value="payment-retry">Payment retry</option>
+      <option value="printing">Print submission</option>
+      <option value="thank-you">Thank-you screen</option>
+      <option value="inactivity">Inactivity warning</option>
+      <option value="usb-removal">USB removal required</option>
+    </select>
+  </label>
+  <p class="preview-status" id="preview-status" role="status" aria-live="polite"></p>
+  <script>
+    const previewFrame = document.getElementById("kiosk-preview-frame");
+    const screenPicker = document.getElementById("preview-screen-picker");
+    const previewStatus = document.getElementById("preview-status");
+    const previewStates = {
+      source: { screen: "selection" },
+      bluetooth: { screen: "retrieval", panel: "bluetooth" },
+      usb: { screen: "usb-retrieval" },
+      scan: { screen: "scan-retrieval" },
+      pricing: { screen: "pricing-summary" },
+      payment: { screen: "payment-screen" },
+      "payment-retry": { screen: "payment-screen", dialog: "payment-eject-dialog" },
+      printing: { screen: "printing-screen" },
+      "thank-you": { screen: "thank-you-screen" },
+      inactivity: { screen: "selection", dialog: "inactivity-dialog" },
+      "usb-removal": { screen: "selection", dialog: "session-cleanup-dialog" },
+    };
+
+    function showSelectedScreen() {
+      const frameDocument = previewFrame.contentDocument;
+      const previewState = previewStates[screenPicker.value];
+
+      if (!frameDocument || !previewState) {
+        previewStatus.textContent = "The kiosk preview is not ready.";
+        return;
+      }
+
+      const selectedScreen = frameDocument.getElementById(previewState.screen);
+      if (!selectedScreen) {
+        previewStatus.textContent = `Unable to find the "${previewState.screen}" screen in index.html.`;
+        return;
+      }
+
+      frameDocument.querySelectorAll("dialog").forEach((dialog) => {
+        if (dialog.open) {
+          dialog.close();
+        }
+      });
+
+      frameDocument.querySelectorAll("#app > section").forEach((section) => {
+        section.classList.toggle("hidden", section !== selectedScreen);
+      });
+
+      const bluetoothPanel = frameDocument.getElementById("bluetooth-panel");
+      if (bluetoothPanel) {
+        bluetoothPanel.classList.toggle("hidden", previewState.panel !== "bluetooth");
+      }
+
+      const documentList = frameDocument.getElementById("document-list");
+      if (documentList) {
+        documentList.classList.toggle("hidden", previewState.panel === "bluetooth");
+      }
+
+      const retrievalTitle = frameDocument.getElementById("retrieval-title");
+      if (retrievalTitle) {
+        retrievalTitle.textContent = previewState.panel === "bluetooth"
+          ? "Bluetooth Transfer"
+          : "USB Documents";
+      }
+
+      if (previewState.dialog) {
+        const dialog = frameDocument.getElementById(previewState.dialog);
+        if (dialog && typeof dialog.showModal === "function") {
+          if (previewState.dialog === "payment-eject-dialog") {
+            const ejectMessage = frameDocument.getElementById("payment-eject-message");
+            if (ejectMessage) {
+              ejectMessage.textContent =
+                "Your payment was returned. You can retry payment or cancel the transaction.";
+            }
+          }
+          if (previewState.dialog === "session-cleanup-dialog") {
+            const cleanupStatus = frameDocument.getElementById("session-cleanup-status");
+            if (cleanupStatus) {
+              cleanupStatus.textContent = "Remove all USB drives to continue.";
+            }
+          }
+          dialog.showModal();
+        }
+      }
+
+      previewStatus.textContent = "";
+    }
+
+    previewFrame.addEventListener("load", showSelectedScreen);
+    screenPicker.addEventListener("change", showSelectedScreen);
+
+    async function loadOriginalMarkup() {
+      const response = await fetch(new URL("index.html", window.location.href), {
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        previewStatus.textContent = `Unable to load index.html (HTTP ${response.status}).`;
+        return;
+      }
+
+      const source = await response.text();
+      const indexDocument = new DOMParser().parseFromString(source, "text/html");
+      indexDocument.querySelectorAll("script").forEach((script) => script.remove());
+
+      const base = indexDocument.createElement("base");
+      base.href = new URL(".", window.location.href).href;
+      indexDocument.head.prepend(base);
+      indexDocument.querySelectorAll('link[rel="stylesheet"][href]').forEach((stylesheet) => {
+        const url = new URL(stylesheet.getAttribute("href"), base.href);
+        url.searchParams.set("preview", Date.now().toString());
+        stylesheet.href = url.href;
+      });
+      previewFrame.srcdoc = `<!doctype html>\n${indexDocument.documentElement.outerHTML}`;
+    }
+
+    loadOriginalMarkup().catch((error) => {
+      previewStatus.textContent = `Unable to load index.html: ${String(error)}`;
+    });
+  </script>
+</body>
+</html>

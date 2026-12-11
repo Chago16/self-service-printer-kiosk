@@ -1,0 +1,640 @@
+/* =========================================================================
+   Kiosk source screens: Bluetooth, USB and Scan share ONE layout.
+
+   Every screen is a single white card with three bands:
+     header  -> source icon, title, one-line help, Home button
+     body    -> status banner, then the content for that source
+     footer  -> paging on the left, the main action on the right
+
+   Load AFTER kiosk.css:
+     <link rel="stylesheet" href="../assets/css/screens.css?v=screens-v1">
+   Typeface, sizes and greens come from base.css (Inter + --kiosk-* tokens).
+   IDs are used on purpose so these rules beat the old class rules in
+   kiosk.css / components.css without touching them.
+   ========================================================================= */
+
+:root {
+  --ks-line: #d7e0eb;
+  --ks-line-soft: #e6ecf3;
+  --ks-surface: #ffffff;
+  --ks-band: #f7faf8;
+  --ks-text: #172033;
+  --ks-muted: #536176;
+  --ks-error: #a32020;
+  --ks-error-soft: #fff0f0;
+  --ks-success: #17613a;
+  --ks-radius-card: 18px;
+  --ks-radius-control: 12px;
+  /* recolors a black SVG file to --kiosk-green-dark (#056331) */
+  --ks-icon-green: brightness(0) saturate(100%) invert(50%) sepia(56%) saturate(643%) hue-rotate(95deg) brightness(53%);
+}
+
+/* ---------- 1. The card ---------- */
+#retrieval,
+#scan-retrieval,
+#usb-retrieval {
+  display: flex;
+  flex-direction: column;
+  width: min(100% - 48px, 1040px);
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--ks-line);
+  border-radius: var(--ks-radius-card);
+  background: var(--ks-surface);
+  box-shadow: 0 10px 30px rgba(23, 32, 51, 0.08);
+  text-align: left;
+}
+
+/* ---------- 2. Header band ---------- */
+.screen-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 0 0 auto;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--ks-line-soft);
+  background: var(--ks-band);
+}
+
+.screen-badge {
+  display: grid;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border-radius: 16px;
+  background: var(--kiosk-green-soft);
+  border: 1px solid var(--kiosk-green-border);
+}
+
+.screen-badge img {
+  display: block;
+  width: 30px;
+  height: 30px;
+  max-width: 30px;
+  max-height: 30px;
+  filter: var(--ks-icon-green);
+}
+
+.screen-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.screen-heading h2 {
+  margin: 0;
+  color: var(--ks-text);
+  font-size: var(--font-size-h2);
+  line-height: var(--line-height-heading);
+}
+
+.screen-heading p {
+  max-width: 60ch;
+  margin: 4px 0 0;
+  color: var(--ks-muted);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+}
+
+/* ---------- 3. Buttons (same family everywhere) ---------- */
+.screen-button,
+.screen-primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 10px 20px;
+  border-radius: var(--ks-radius-control);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+}
+
+/* secondary: same look and hover as .secondary-button in kiosk.css */
+.screen-button {
+  border: 1px solid var(--kiosk-green-border);
+  background: #fff;
+  color: var(--kiosk-green-dark);
+}
+
+.screen-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--kiosk-green);
+  background: var(--kiosk-green-soft);
+}
+
+.screen-button:active:not(:disabled),
+.screen-primary-button:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+/* primary: the one action that moves you forward */
+.screen-primary-button {
+  min-width: 160px;
+  border: 1px solid var(--kiosk-green);
+  background: var(--kiosk-green);
+  color: #fff;
+}
+
+.screen-primary-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--kiosk-green-dark);
+  background: var(--kiosk-green-dark);
+  box-shadow: 0 6px 14px rgba(8, 123, 63, 0.22);
+}
+
+.screen-button:focus-visible,
+.screen-primary-button:focus-visible,
+#usb-search:focus-visible {
+  outline: 3px solid var(--kiosk-green-bright);
+  outline-offset: 3px;
+}
+
+.screen-button:disabled,
+.screen-primary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.screen-button.hidden,
+.screen-primary-button.hidden {
+  display: none;
+}
+
+.screen-icon {
+  display: block;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  max-width: 24px;
+  max-height: 24px;
+  pointer-events: none;
+  user-select: none;
+  filter: var(--ks-icon-green);
+}
+
+.screen-icon-only {
+  flex: 0 0 52px;
+  width: 52px;
+  min-width: 52px;
+  padding: 0;
+}
+
+.screen-icon-only svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+/* ---------- 4. Body band ---------- */
+.screen-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 18px 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* ---------- 5. Status banner (one look, four screens) ---------- */
+.status-banner,
+#bluetooth-status,
+#status-message,
+#usb-status,
+#scan-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  min-height: 48px;
+  margin: 0;
+  padding: 10px 16px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--ks-line-soft);
+  border-radius: var(--ks-radius-control);
+  background: #f4f7fa;
+  color: var(--ks-muted);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-body);
+}
+
+.status-banner::before,
+#bluetooth-status::before,
+#status-message::before,
+#usb-status::before,
+#scan-status::before {
+  content: "";
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+
+.status-banner:empty,
+#bluetooth-status:empty,
+#status-message:empty,
+#usb-status:empty,
+#scan-status:empty {
+  display: none;
+}
+
+.status-banner.loading,
+#bluetooth-status.loading,
+#status-message.loading,
+#usb-status.loading,
+#scan-status.loading {
+  border-color: var(--kiosk-green-border);
+  background: var(--kiosk-green-soft);
+  color: var(--kiosk-green-dark);
+}
+
+.status-banner.loading::before,
+#bluetooth-status.loading::before,
+#status-message.loading::before,
+#usb-status.loading::before,
+#scan-status.loading::before {
+  background: var(--kiosk-green);
+  animation: ks-pulse 1.4s ease-in-out infinite;
+}
+
+.status-banner.success,
+#bluetooth-status.success,
+#status-message.success,
+#usb-status.success,
+#scan-status.success {
+  border-color: #b9dcc6;
+  background: #e8f7ed;
+  color: var(--ks-success);
+  font-weight: var(--font-weight-semibold);
+}
+
+.status-banner.success::before,
+#bluetooth-status.success::before,
+#status-message.success::before,
+#usb-status.success::before,
+#scan-status.success::before {
+  background: var(--ks-success);
+}
+
+.status-banner.error,
+#bluetooth-status.error,
+#status-message.error,
+#usb-status.error,
+#scan-status.error {
+  border-color: #efbcbc;
+  background: var(--ks-error-soft);
+  color: var(--ks-error);
+  font-weight: var(--font-weight-semibold);
+}
+
+.status-banner.error::before,
+#bluetooth-status.error::before,
+#status-message.error::before,
+#usb-status.error::before,
+#scan-status.error::before {
+  background: var(--ks-error);
+}
+
+#usb-status.empty {
+  border-style: dashed;
+  background: #f8fafc;
+}
+
+@keyframes ks-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+
+/* ---------- 6. Step cards (Bluetooth + Scan share them) ---------- */
+.step-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.step-list.two-up {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.step-list.three-up {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.step-list > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--ks-line);
+  border-radius: 14px;
+  background: #fff;
+  color: #334155;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  counter-increment: step;
+}
+
+.step-list > li::before {
+  content: counter(step);
+  display: grid;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--kiosk-green);
+  color: #fff;
+  font-size: var(--font-size-secondary);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+}
+
+.step-list strong {
+  color: var(--ks-text);
+}
+
+/* ---------- 6b. Scan layout: steps + a picture of the glass ---------- */
+.scan-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.scan-guide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--ks-line);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.scan-guide svg {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+}
+
+.scan-guide figcaption {
+  color: var(--ks-muted);
+  font-size: var(--font-size-secondary);
+  line-height: var(--line-height-small);
+  text-align: center;
+}
+
+/* ---------- 7. Bluetooth panel ---------- */
+#bluetooth-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.save-location {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 0;
+  color: var(--ks-muted);
+  font-size: var(--font-size-secondary);
+  line-height: var(--line-height-small);
+}
+
+.save-location code {
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: #eef2f6;
+  color: #334155;
+  font-size: var(--font-size-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 8. USB toolbar ---------- */
+.usb-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+#usb-location {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 52px;
+  margin: 0;
+  padding: 0 16px;
+  overflow: hidden;
+  border: 1px solid var(--ks-line-soft);
+  border-radius: var(--ks-radius-control);
+  background: #f4f7fa;
+  color: #334155;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#usb-search-wrap {
+  display: block;
+  flex: 0 1 320px;
+  min-width: 0;
+  margin: 0;
+}
+
+#usb-search-wrap > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+#usb-search {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 1px solid #b8c5d3;
+  border-radius: var(--ks-radius-control);
+  background: #fff;
+  color: var(--ks-text);
+  font: inherit;
+}
+
+#usb-search-wrap.hidden,
+#usb-location.hidden {
+  display: none;
+}
+
+/* ---------- 9. File grid (Bluetooth files + USB drives, folders, files) ---------- */
+#document-list,
+#usb-document-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+#document-list:empty,
+#usb-document-list:empty {
+  display: none;
+}
+
+#document-list .document-button,
+#usb-document-list .usb-entry {
+  width: 100%;
+  min-height: 76px;
+  padding: 12px 14px;
+  border: 1px solid var(--ks-line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ks-text);
+  font-size: var(--font-size-h5);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  text-align: left;
+  transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+#document-list .document-button:hover,
+#usb-document-list .usb-entry:hover {
+  transform: translateY(-2px);
+  border-color: #70a887;
+  background: #f6fbf7;
+  box-shadow: 0 7px 16px rgba(8, 123, 63, 0.1);
+}
+
+#document-list .document-button:active,
+#usb-document-list .usb-entry:active {
+  transform: translateY(0) scale(0.99);
+}
+
+#document-list .document-button:focus-visible,
+#usb-document-list .usb-entry:focus-visible {
+  outline: 3px solid var(--kiosk-green-bright);
+  outline-offset: 3px;
+}
+
+#usb-document-list .usb-drive-entry {
+  border-color: #c4decd;
+  background: #eff8f2;
+}
+
+/* ---------- 10. Footer band ---------- */
+.screen-footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 0 0 auto;
+  min-height: 80px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--ks-line-soft);
+  background: var(--ks-band);
+}
+
+.screen-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.list-pagination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+
+.list-pagination.hidden {
+  display: none;
+}
+
+.list-pagination span {
+  min-width: 108px;
+  color: var(--ks-muted);
+  font-size: var(--font-size-secondary);
+  text-align: center;
+}
+
+/* ---------- 11. Smaller / shorter displays ---------- */
+@media (max-height: 640px) {
+  .screen-header { padding: 10px 18px; gap: 12px; }
+  .screen-badge { flex-basis: 44px; width: 44px; height: 44px; border-radius: 12px; }
+  .screen-badge img { width: 24px; height: 24px; max-width: 24px; max-height: 24px; }
+  .screen-heading h2 { font-size: var(--font-size-h3); }
+  .screen-heading p { font-size: var(--font-size-secondary); }
+  .screen-body { gap: 10px; padding: 12px 18px; }
+  .screen-footer { min-height: 64px; padding: 8px 18px; }
+  .screen-button, .screen-primary-button { min-height: 46px; padding: 8px 16px; }
+  .screen-icon-only { flex-basis: 46px; width: 46px; min-width: 46px; padding: 0; }
+  .step-list > li { padding: 10px 12px; gap: 10px; font-size: var(--font-size-secondary); line-height: var(--line-height-small); }
+  .step-list > li::before { flex-basis: 28px; width: 28px; height: 28px; }
+  #usb-location, #usb-search { min-height: 46px; }
+  .scan-guide { padding: 8px; }
+  .scan-guide svg { max-width: 190px; }
+  .scan-guide figcaption { font-size: var(--font-size-small); }
+  #document-list .document-button, #usb-document-list .usb-entry { min-height: 64px; }
+}
+
+@media (max-width: 760px) {
+  #retrieval, #scan-retrieval, #usb-retrieval { width: calc(100% - 24px); }
+  .screen-heading p { display: none; }
+  .step-list.two-up, .step-list.three-up { grid-template-columns: 1fr; }
+  .scan-layout { grid-template-columns: 1fr; }
+  .scan-guide { display: none; }
+  #document-list, #usb-document-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .usb-toolbar { flex-wrap: wrap; }
+  #usb-search-wrap { flex: 1 1 100%; }
+  .screen-button .screen-label { display: none; }
+  .screen-button.home-button { padding: 0; flex-basis: 52px; width: 52px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-button, .screen-primary-button,
+  #document-list .document-button, #usb-document-list .usb-entry { transition: none; }
+  .status-banner.loading::before, #bluetooth-status.loading::before,
+  #status-message.loading::before, #usb-status.loading::before,
+  #scan-status.loading::before { animation: none; }
+}
