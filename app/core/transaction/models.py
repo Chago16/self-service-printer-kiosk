@@ -18,5 +18,9 @@ class Transaction:
     amount_received: Decimal = Decimal("0.00")
     payment_status: str = "not_started"
     print_status: str = "not_started"
+    print_job_token: str | None = None
+    printer_issue_code: str | None = None
+    printer_issue_logged: bool = False
     sale_recorded: bool = False
+    csv_recorded: bool = False
     artifacts: dict[str, object] = field(default_factory=dict)

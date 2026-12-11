@@ -25,7 +25,16 @@
         <li data-n="4">Payment</li>
         <li data-n="5">Print</li>
       </ol>
-      <span class="kiosk-header-label">Self-service printing</span>
+      <span
+        class="kiosk-header-label payment-system-indicator"
+        id="payment-system-status"
+        data-state="checking"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="payment-system-indicator-dot" aria-hidden="true"></span>
+        <span id="payment-system-status-label">Checking payment system...</span>
+      </span>
     </header>
 
     <div class="standby-screen hidden" id="standby-screen" aria-hidden="true">
@@ -493,6 +502,28 @@
           role="status"
           aria-live="polite"
         ></p>
+      </div>
+    </dialog>
+    <dialog
+      class="printer-attention-dialog"
+      id="printer-attention-dialog"
+      aria-labelledby="printer-attention-title"
+      aria-describedby="printer-attention-message printer-attention-instructions"
+      aria-modal="true"
+    >
+      <div class="printer-attention-content">
+        <span class="printer-attention-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" focusable="false">
+            <path d="M24 5 3.8 40h40.4L24 5Z" />
+            <path d="M24 17v11m0 6h.01" />
+          </svg>
+        </span>
+        <h2 id="printer-attention-title">Printer Attention Required</h2>
+        <p id="printer-attention-message" role="alert" aria-live="assertive"></p>
+        <p id="printer-attention-instructions">
+          Please do not try to print again or troubleshoot the printer yourself.
+          Contact the kiosk attendant for assistance.
+        </p>
       </div>
     </dialog>
   </main>

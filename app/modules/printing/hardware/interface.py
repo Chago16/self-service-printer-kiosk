@@ -10,5 +10,9 @@ class PrinterHardwareInterface(ABC):
         pass
 
     @abstractmethod
+    def get_status(self, job_token: str) -> PrintStatus:
+        pass
+
+    @abstractmethod
     def cancel(self) -> None:
         pass

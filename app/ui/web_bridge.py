@@ -1,19 +1,26 @@
 import json
 import logging
 import uuid
+from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, Signal, Slot
+from PySide6.QtCore import QObject, QThread, QTimer, Signal, Slot
 from PySide6.QtWebChannel import QWebChannel
 
 from app.config.settings import KioskSettings
-from app.core.errors.exceptions import HardwareError
+from app.core.errors.exceptions import HardwareError, PrinterIssueError
 from app.core.state_machine.states import KioskState
 from app.core.transaction.manager import TransactionManager
+from app.core.transaction.models import Transaction
 from app.document_processing.models import PageAnalysis
 from app.document_processing.pdf.analyzer import PDFAnalysisError
 from app.hardware.scanner.windows import WindowsWIAScanner
 from app.modules.payment.controller import PaymentController
+from app.modules.payment.hardware.esp32_coin import (
+    PAYMENT_UNAVAILABLE_MESSAGE,
+    Esp32CoinPaymentHardware,
+)
 from app.modules.payment.hardware.factory import create_payment_hardware
 from app.modules.payment.models import PaymentEvent, PaymentEventType
 from app.modules.payment.service import PaymentService
@@ -33,8 +40,24 @@ from app.modules.retrieval.usb.service import USBRetrievalService
 from app.modules.selection.controller import SelectionController
 from app.services.idle_monitor import IdleMonitor
 from app.storage.audit_storage import append_audit_event
+from app.storage.transaction_csv import TransactionCsvLogger
 
 logger = logging.getLogger(__name__)
+
+_PRINTER_ISSUE_MESSAGES = {
+    "paper_out": "The printer is out of paper. Please contact the kiosk attendant.",
+    "paper_jam": "A paper jam has been detected. Please contact the kiosk attendant.",
+    "offline": "The printer is currently unavailable. Please contact the kiosk attendant.",
+    "cover_open": "The printer cover is open. Please contact the kiosk attendant.",
+    "toner_low": "The printer's ink or toner is low. Please contact the kiosk attendant.",
+    "toner_out": "The printer requires ink or toner. Please contact the kiosk attendant.",
+    "not_responding": "The printer is not responding. Please contact the kiosk attendant.",
+    "print_failed": (
+        "We encountered a problem while printing your document. "
+        "Please contact the kiosk attendant."
+    ),
+    "general": "The printer requires attention. Please contact the kiosk attendant.",
+}
 
 
 class ScanWorker(QThread):
@@ -58,10 +81,14 @@ class ScanWorker(QThread):
 class KioskBridge(QObject):
     scanCompleted = Signal(str)
     paymentTimedOut = Signal(str)
+    paymentConnectionChanged = Signal(str)
 
     def __init__(self, settings: KioskSettings) -> None:
         super().__init__()
         self.settings = settings
+        self.transaction_csv_logger = TransactionCsvLogger(
+            settings.transactions_directory / "transactions.csv"
+        )
         self.channel = QWebChannel(self)
         self.transactions = TransactionManager()
         self.selection = SelectionController(self.transactions)
@@ -70,13 +97,17 @@ class KioskBridge(QObject):
         self.document_preview = USBDocumentPreviewService(self.usb, settings.max_document_bytes)
         self.bluetooth = BluetoothRetrievalService(settings)
         self.pricing = PricingController(settings, self.transactions)
-        self.payment_service = PaymentService(
-            create_payment_hardware(
-                settings.payment_adapter,
-                settings.coin_reader_port,
-                settings.coin_reader_baudrate,
-            )
+        payment_hardware = create_payment_hardware(
+            settings.payment_adapter,
+            settings.coin_reader_port,
+            settings.coin_reader_baudrate,
         )
+        self._esp32_coin_reader = (
+            payment_hardware
+            if isinstance(payment_hardware, Esp32CoinPaymentHardware)
+            else None
+        )
+        self.payment_service = PaymentService(payment_hardware)
         self.payment = PaymentController(self.transactions, self.payment_service)
         self.printing = PrintingController(
             self.transactions,
@@ -96,20 +127,35 @@ class KioskBridge(QObject):
         self._selected_print_pages: tuple[int, ...] = ()
         self._print_orientation = "portrait"
         self._print_color_mode = "color"
+        self._last_payment_connection: tuple[bool, str | None] | None = None
+        self._payment_connection_timer: QTimer | None = None
+        if self._esp32_coin_reader is not None:
+            self._esp32_coin_reader.start_monitoring()
+            self._payment_connection_timer = QTimer(self)
+            self._payment_connection_timer.setInterval(250)
+            self._payment_connection_timer.timeout.connect(
+                self._monitor_payment_connection
+            )
+            self._payment_connection_timer.start()
+            self._emit_payment_connection_status()
         self.channel.registerObject("kiosk", self)
 
     def attach_to(self, page: object) -> None:
         page.setWebChannel(self.channel)
 
     def stop(self) -> None:
-        self.bluetooth.stop()
         self.payment_idle_monitor.stop()
+        if self._payment_connection_timer is not None:
+            self._payment_connection_timer.stop()
         transaction = self.transactions.current
         if transaction is not None and transaction.state is KioskState.PAYMENT:
             try:
                 self.payment.cancel()
             except (HardwareError, ValueError):
                 logger.exception("Could not abort payment during application shutdown")
+        if self._esp32_coin_reader is not None:
+            self._esp32_coin_reader.stop_monitoring()
+        self.bluetooth.stop()
         if self._scan_worker is not None and self._scan_worker.isRunning():
             self._scan_worker.wait(185000)
         self._close_document_preview()
@@ -307,7 +353,46 @@ class KioskBridge(QObject):
             self.payment_idle_monitor.start()
             return self._payment_response(event=event)
         except (HardwareError, RuntimeError, ValueError) as error:
-            return json.dumps({"error": str(error)})
+            status = self._payment_connection_payload()
+            message = (
+                PAYMENT_UNAVAILABLE_MESSAGE
+                if not status["available"]
+                else str(error)
+            )
+            return json.dumps(
+                {
+                    "error": message,
+                    "payment_system_available": status["available"],
+                    "payment_system_message": status["message"],
+                }
+            )
+
+    @Slot(result=str)
+    def paymentConnectionStatus(self) -> str:
+        return json.dumps(self._payment_connection_payload())
+
+    def _payment_connection_payload(self) -> dict[str, object]:
+        if self._esp32_coin_reader is None:
+            return {
+                "available": True,
+                "port": None,
+                "message": "Payment system ready.",
+            }
+        return self._esp32_coin_reader.connection_status
+
+    def _monitor_payment_connection(self) -> None:
+        reader = self._esp32_coin_reader
+        if reader is None:
+            return
+        reader.monitor_connection()
+        self._emit_payment_connection_status()
+
+    def _emit_payment_connection_status(self) -> None:
+        status = self._payment_connection_payload()
+        connection = (bool(status["available"]), status["port"])
+        if connection != self._last_payment_connection:
+            self._last_payment_connection = connection
+            self.paymentConnectionChanged.emit(json.dumps(status))
 
     @Slot(result=bool)
     def resetPaymentIdleTimeout(self) -> bool:
@@ -325,7 +410,21 @@ class KioskBridge(QObject):
         try:
             events = self.payment.poll_events()
         except (HardwareError, RuntimeError, ValueError) as error:
-            return json.dumps({"active": True, "error": str(error), "events": []})
+            status = self._payment_connection_payload()
+            message = (
+                PAYMENT_UNAVAILABLE_MESSAGE
+                if not status["available"]
+                else str(error)
+            )
+            return json.dumps(
+                {
+                    "active": True,
+                    "error": message,
+                    "events": [],
+                    "payment_system_available": status["available"],
+                    "payment_system_message": status["message"],
+                }
+            )
 
         for event in events:
             if event.event_type is PaymentEventType.CASH_INSERTED:
@@ -384,7 +483,19 @@ class KioskBridge(QObject):
             self.payment_idle_monitor.start()
             return self._payment_response(event=event)
         except (HardwareError, RuntimeError, ValueError) as error:
-            return json.dumps({"error": str(error)})
+            status = self._payment_connection_payload()
+            message = (
+                PAYMENT_UNAVAILABLE_MESSAGE
+                if not status["available"]
+                else str(error)
+            )
+            return json.dumps(
+                {
+                    "error": message,
+                    "payment_system_available": status["available"],
+                    "payment_system_message": status["message"],
+                }
+            )
 
     @Slot(result=str)
     def cancelPaymentTransaction(self) -> str:
@@ -434,6 +545,26 @@ class KioskBridge(QObject):
         transaction = self.transactions.current
         if transaction is None or transaction.state is not KioskState.PRINTING:
             return json.dumps({"error": "Payment must be confirmed before printing."})
+        if transaction.printer_issue_code:
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    transaction.printer_issue_code,
+                )
+            )
+        if transaction.print_status != "not_started":
+            if transaction.print_status == "submitted" and transaction.print_job_token:
+                return json.dumps(
+                    {
+                        "status": "submitted",
+                        "job_token": transaction.print_job_token,
+                        "message": "The print job is already in progress.",
+                        "completed": False,
+                    }
+                )
+            return json.dumps(
+                self._printer_attention_payload(transaction, "print_failed")
+            )
         if transaction.document_path is None:
             return json.dumps({"error": "The transaction has no document to print."})
         try:
@@ -443,21 +574,157 @@ class KioskBridge(QObject):
                     page_numbers=self._selected_print_pages,
                     orientation=self._print_orientation,
                     color_mode=self._print_color_mode,
+                    job_token=str(transaction.session_id),
                 ),
             )
+        except PrinterIssueError as error:
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    error.issue_code,
+                    str(error),
+                )
+            )
         except (HardwareError, OSError, RuntimeError, ValueError) as error:
-            return json.dumps({"error": str(error)})
-        completed = status.status in {"completed", "submitted"}
-        if completed:
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    "print_failed",
+                    str(error),
+                )
+            )
+        if status.status == "completed":
+            transaction.print_status = "completed"
             self.transactions.transition(KioskState.COMPLETION)
+            return json.dumps(
+                {
+                    "status": status.status,
+                    "progress": status.progress,
+                    "message": status.message,
+                    "completed": True,
+                }
+            )
+        if status.status == "submitted" and status.job_token:
+            transaction.print_status = "submitted"
+            transaction.print_job_token = status.job_token
+            return json.dumps(
+                {
+                    "status": "submitted",
+                    "progress": status.progress,
+                    "message": status.message,
+                    "job_token": status.job_token,
+                    "completed": False,
+                }
+            )
+        return json.dumps(
+            self._printer_attention_payload(
+                transaction,
+                status.issue_code or "print_failed",
+                status.message,
+            )
+        )
+
+    @Slot(result=str)
+    def printJobStatus(self) -> str:
+        transaction = self.transactions.current
+        if (
+            transaction is None
+            or transaction.state is not KioskState.PRINTING
+            or transaction.print_status != "submitted"
+            or transaction.print_job_token is None
+        ):
+            return json.dumps({"error": "There is no active print job to monitor."})
+        try:
+            status = self.printing.get_status(transaction.print_job_token)
+        except PrinterIssueError as error:
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    error.issue_code,
+                    str(error),
+                )
+            )
+        except (HardwareError, OSError, RuntimeError, ValueError) as error:
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    "not_responding",
+                    str(error),
+                )
+            )
+
+        if status.status == "completed":
+            transaction.print_status = "completed"
+            self.transactions.transition(KioskState.COMPLETION)
+            return json.dumps(
+                {
+                    "status": "completed",
+                    "progress": 100,
+                    "message": status.message,
+                    "completed": True,
+                }
+            )
+        if status.status == "attention_required":
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    status.issue_code or "general",
+                    status.message,
+                )
+            )
+        if status.status != "submitted":
+            return json.dumps(
+                self._printer_attention_payload(
+                    transaction,
+                    status.issue_code or "print_failed",
+                    status.message,
+                )
+            )
         return json.dumps(
             {
                 "status": status.status,
                 "progress": status.progress,
                 "message": status.message,
-                "completed": completed,
+                "completed": False,
             }
         )
+
+    @staticmethod
+    def _printer_attention_payload(
+        transaction: Transaction,
+        issue_code: str,
+        detail: str = "",
+    ) -> dict[str, object]:
+        transaction.print_status = "attention_required"
+        transaction.printer_issue_code = issue_code
+        if not transaction.printer_issue_logged:
+            detail_message = detail or _PRINTER_ISSUE_MESSAGES.get(
+                issue_code,
+                _PRINTER_ISSUE_MESSAGES["general"],
+            )
+            logger.error(
+                "Printer issue recorded_at=%s transaction_id=%s document=%s "
+                "amount_due=%s amount_paid=%s job_token=%s issue=%s detail=%s",
+                datetime.now().astimezone().isoformat(timespec="seconds"),
+                transaction.session_id,
+                transaction.document_name or "",
+                transaction.amount_due,
+                transaction.amount_received,
+                transaction.print_job_token or "",
+                issue_code,
+                detail_message,
+            )
+            transaction.printer_issue_logged = True
+        return {
+            "status": "attention_required",
+            "printer_attention_required": True,
+            "issue_code": issue_code,
+            "message": _PRINTER_ISSUE_MESSAGES.get(
+                issue_code,
+                _PRINTER_ISSUE_MESSAGES["general"],
+            ),
+            "completed": False,
+        }
 
     @Slot(result=str)
     def finishTransaction(self) -> str:
@@ -483,6 +750,30 @@ class KioskBridge(QObject):
                 transaction.sale_recorded = True
             except OSError as error:
                 logger.exception("Could not record completed print transaction")
+                return json.dumps(
+                    {
+                        "error": (
+                            "Printing finished, but the transaction could not be recorded: "
+                            f"{error}"
+                        )
+                    }
+                )
+        if not transaction.csv_recorded:
+            try:
+                self.transaction_csv_logger.append_transaction(
+                    transaction_id=transaction.session_id,
+                    document_name=transaction.document_name or "",
+                    total_pages=len(self._selected_print_pages),
+                    print_mode=(
+                        "Grayscale" if self._print_color_mode == "grayscale" else "Colored"
+                    ),
+                    total_amount=transaction.amount_due,
+                    amount_paid=transaction.amount_received,
+                    change_returned=Decimal("0.00"),
+                )
+                transaction.csv_recorded = True
+            except OSError as error:
+                logger.exception("Could not append completed print transaction to CSV")
                 return json.dumps(
                     {
                         "error": (
@@ -667,6 +958,7 @@ class KioskBridge(QObject):
     ) -> str:
         transaction = self.transactions.require_active()
         snapshot = self.payment.snapshot()
+        connection_status = self._payment_connection_payload()
         return json.dumps(
             {
                 "active": transaction.state is KioskState.PAYMENT,
@@ -680,6 +972,8 @@ class KioskBridge(QObject):
                 "rounding_adjustment": f"{transaction.rounding_adjustment:.2f}",
                 "final_payable_amount": f"{transaction.amount_due:.2f}",
                 "cash_return_supported": self.payment_service.supports_cash_return,
+                "payment_system_available": connection_status["available"],
+                "payment_system_message": connection_status["message"],
                 "event": self._payment_event_payload(event) if event is not None else None,
                 "events": [self._payment_event_payload(item) for item in events or []],
             }

@@ -14,3 +14,6 @@ class PrintingService:
         options: PrintOptions | None = None,
     ) -> PrintStatus:
         return self.hardware.submit(document, options)
+
+    def get_status(self, job_token: str) -> PrintStatus:
+        return self.hardware.get_status(job_token)

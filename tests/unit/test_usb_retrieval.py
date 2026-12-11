@@ -24,7 +24,9 @@ class StubUSBHardware(USBHardwareInterface):
 def test_usb_drive_response_includes_volume_label(tmp_path: Path) -> None:
     usb_root = tmp_path / "usb"
     usb_root.mkdir()
-    bridge = KioskBridge(KioskSettings(temp_directory=tmp_path))
+    bridge = KioskBridge(
+        KioskSettings(temp_directory=tmp_path, payment_adapter="mock")
+    )
     bridge.usb = USBRetrievalService(
         StubUSBHardware([usb_root], volume_label="KINGSTON")
     )

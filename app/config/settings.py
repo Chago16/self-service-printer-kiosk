@@ -19,6 +19,12 @@ class KioskSettings(BaseSettings):
     temp_directory: Path = Field(
         default_factory=lambda: _default_data_directory("session_data", Path("session_data"))
     )
+    transactions_directory: Path = Field(
+        default_factory=lambda: _default_data_directory(
+            "transactions",
+            Path("transactions"),
+        )
+    )
     uploads_directory: Path = Field(
         default_factory=lambda: _default_data_directory(
             "uploads",

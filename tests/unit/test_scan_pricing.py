@@ -23,7 +23,9 @@ def test_scanned_document_uses_pricing_summary_and_cleans_up(tmp_path: Path) -> 
         patch("app.ui.web_bridge.BluetoothRetrievalService.start"),
         patch("app.ui.web_bridge.BluetoothRetrievalService.stop"),
     ):
-        bridge = KioskBridge(KioskSettings(temp_directory=tmp_path))
+        bridge = KioskBridge(
+            KioskSettings(temp_directory=tmp_path, payment_adapter="mock")
+        )
         scan_results: list[str] = []
         bridge.scanCompleted.connect(scan_results.append)
         bridge._on_scan_completed(ScannedDocument(pdf_path, temporary_directory))
@@ -56,9 +58,20 @@ def test_scanned_document_uses_pricing_summary_and_cleans_up(tmp_path: Path) -> 
         with patch.object(
             bridge.printing,
             "print_document",
-            return_value=PrintStatus(status="submitted", message="Print job sent."),
+            return_value=PrintStatus(
+                status="submitted",
+                message="Checking printer status.",
+                job_token="scan-test-job",
+            ),
         ) as print_document:
-            print_result = json.loads(bridge.printDocument())
+            submitted = json.loads(bridge.printDocument())
+            with patch.object(
+                bridge.printing,
+                "get_status",
+                return_value=PrintStatus(status="completed", message="Printed."),
+            ):
+                assert submitted["status"] == "submitted"
+                print_result = json.loads(bridge.printJobStatus())
         invalid = json.loads(bridge.renderDocumentPreviewPage("wrong-token", 0))
         rendered = json.loads(bridge.renderDocumentPreviewPage(summary["token"], 0))
         closed = json.loads(bridge.closePricingSummary(summary["token"]))
@@ -80,7 +93,12 @@ def test_scanned_document_uses_pricing_summary_and_cleans_up(tmp_path: Path) -> 
     assert print_result["completed"] is True
     print_document.assert_called_once_with(
         pdf_path,
-        PrintOptions(page_numbers=(1,), orientation="landscape", color_mode="grayscale"),
+        PrintOptions(
+            page_numbers=(1,),
+            orientation="landscape",
+            color_mode="grayscale",
+            job_token=str(transaction.session_id),
+        ),
     )
     assert invalid["error"] == "This preview is no longer active."
     assert rendered["error"] is None

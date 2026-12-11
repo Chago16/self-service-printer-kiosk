@@ -19,8 +19,13 @@
   const confirmButton = document.querySelector("#payment-confirm-button");
   const ejectDialog = document.querySelector("#payment-eject-dialog");
   const ejectMessage = document.querySelector("#payment-eject-message");
+  const paymentSystemIndicator = document.querySelector("#payment-system-status");
+  const paymentSystemLabel = document.querySelector("#payment-system-status-label");
+  const paymentUnavailableMessage =
+    "Payment System Unavailable. Please contact the kiosk attendant.";
   let visible = false;
   let readyToConfirm = false;
+  let paymentSystemAvailable = true;
   let busy = false;
   let awaitingDecision = false;
   let pollInProgress = false;
@@ -29,6 +34,42 @@
 
   function parseResult(result) {
     return typeof result === "string" ? JSON.parse(result) : result;
+  }
+
+  function updatePaymentSystemStatus(result) {
+    if (!result || typeof result.available !== "boolean") {
+      return;
+    }
+    paymentSystemAvailable = result.available;
+    paymentSystemIndicator.dataset.state = result.available ? "connected" : "unavailable";
+    paymentSystemLabel.textContent = result.available
+      ? "Payment System Connected"
+      : result.message || paymentUnavailableMessage;
+    paymentSystemIndicator.title = result.port
+      ? `Connected on ${result.port}`
+      : paymentSystemLabel.textContent;
+    confirmButton.disabled = !readyToConfirm || busy || !paymentSystemAvailable;
+    if (!paymentSystemAvailable && visible) {
+      setStatus(result.message || paymentUnavailableMessage, "error");
+    }
+  }
+
+  async function connectPaymentConnectionStatus() {
+    try {
+      const bridge = await window.qtReady;
+      bridge.paymentConnectionChanged.connect((resultText) => {
+        updatePaymentSystemStatus(parseResult(resultText));
+      });
+      const result = parseResult(
+        await window.kioskUI.callBridge("paymentConnectionStatus"),
+      );
+      updatePaymentSystemStatus(result);
+    } catch {
+      updatePaymentSystemStatus({
+        available: false,
+        message: paymentUnavailableMessage,
+      });
+    }
   }
 
   function formatPrice(value) {
@@ -61,7 +102,9 @@
     remainingCard.classList.toggle("ready", readyToConfirm);
     remainingLabel.textContent = readyToConfirm ? "Status" : "Remaining";
     remainingAmount.textContent = readyToConfirm ? "Ready" : formatPrice(result.remaining_amount);
-    confirmButton.disabled = !readyToConfirm || busy;
+    paymentSystemAvailable =
+      result.payment_system_available !== false;
+    confirmButton.disabled = !readyToConfirm || busy || !paymentSystemAvailable;
     overpaymentWarning.classList.toggle("hidden", !result.overpaid);
     const cashReturnSupported = result.cash_return_supported !== false;
     nonrefundableWarning.classList.toggle("hidden", cashReturnSupported);
@@ -69,7 +112,9 @@
       ? "To return inserted cash or cancel, press the physical Eject trigger."
       : "Press the physical Eject trigger to cancel. Accepted coins are not returned.";
 
-    if (result.overpaid) {
+    if (!paymentSystemAvailable) {
+      setStatus(result.payment_system_message || paymentUnavailableMessage, "error");
+    } else if (result.overpaid) {
       setStatus("Required amount reached. Extra funds will not be refunded after confirmation.", "ready");
     } else if (readyToConfirm) {
       setStatus("Required amount received. You can confirm payment.", "ready");
@@ -131,6 +176,17 @@
   }
 
   function handlePaymentResponse(result) {
+    if (result.payment_system_available === false) {
+      updatePaymentSystemStatus({
+        available: false,
+        message: result.payment_system_message || result.error || paymentUnavailableMessage,
+      });
+    } else if (result.payment_system_available === true) {
+      updatePaymentSystemStatus({
+        available: true,
+        message: result.payment_system_message,
+      });
+    }
     if (result.error) {
       setStatus(result.error, "error");
       return;
@@ -345,5 +401,6 @@
     void confirmPayment();
   });
 
+  void connectPaymentConnectionStatus();
   window.paymentUI = { show, hide };
 })();
