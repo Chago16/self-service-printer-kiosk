@@ -2,7 +2,6 @@
   const bluetoothPanel = document.querySelector("#bluetooth-panel");
   const receiverIndicator = document.querySelector("#bluetooth-receiver-indicator");
   const receiverMessage = document.querySelector("#bluetooth-receiver-message");
-  const bluetoothDestination = document.querySelector("#bluetooth-destination");
   const retryButton = document.querySelector("#retry-bluetooth-receiver");
   const documentList = document.querySelector("#document-list");
   const retrievalScreen = document.querySelector("#retrieval");
@@ -79,7 +78,6 @@
     try {
       const receiverStatus = await kioskUI.callBridge("bluetoothStatus");
       updateReceiverStatus(receiverStatus);
-      bluetoothDestination.textContent = await kioskUI.callBridge("bluetoothReceiveDirectory");
       const paths = await kioskUI.callBridge("listBluetoothDocuments");
       retrievalScreen.classList.toggle("has-documents", paths.length > 0);
       const serializedPaths = JSON.stringify(paths);

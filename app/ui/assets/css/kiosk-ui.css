@@ -810,7 +810,7 @@ select { padding-right: 10px; }
 .bluetooth-signal {
   position: relative;
   display: grid;
-  width: clamp(88px, 13vh, 124px);
+  width: clamp(132px, 18vh, 168px);
   aspect-ratio: 1;
   place-items: center;
   isolation: isolate;
@@ -828,11 +828,8 @@ select { padding-right: 10px; }
 .bluetooth-signal img {
   z-index: 1;
   display: block;
-  width: 52px;
-  height: 52px;
-  padding: 12px;
-  border-radius: 50%;
-  background: var(--c-green-soft);
+  width: clamp(92px, 13vh, 120px);
+  height: clamp(92px, 13vh, 120px);
   filter: var(--icon-green);
 }
 .bluetooth-receiver-indicator:is([data-state="waiting"], [data-state="receiving"]) .bluetooth-signal::before {
