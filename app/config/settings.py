@@ -25,7 +25,7 @@ class KioskSettings(BaseSettings):
             Path("Python Kiosk Demo Price Analyzer") / "uploads",
         )
     )
-    supported_extensions: tuple[str, ...] = (".pdf",)
+    supported_extensions: tuple[str, ...] = (".pdf", ".doc", ".docx")
     max_document_bytes: int = 50 * 1024 * 1024
     render_dpi: int = 150
     min_color_saturation: int = 25

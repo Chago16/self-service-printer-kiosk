@@ -1,15 +1,19 @@
 import asyncio
 from unittest.mock import patch
 
+import pytest
+
 from app.config import settings as settings_module
 from app.config.settings import KioskSettings
 from app.modules.retrieval.bluetooth import obex as obex_module
 from app.modules.retrieval.bluetooth.obex import OBEXObjectPushSession
 from app.modules.retrieval.bluetooth.service import (
     BLUETOOTH_ASSISTANCE_STATUS,
+    BLUETOOTH_STOPPED_STATUS,
     NO_BLUETOOTH_STATUS,
     BluetoothRetrievalService,
 )
+from app.ui.web_bridge import KioskBridge
 
 
 def _packet(opcode: int, payload: bytes = b"") -> bytes:
@@ -67,6 +71,22 @@ def test_receives_segmented_pdf_and_saves_it_atomically(tmp_path) -> None:
     assert saved_path.read_bytes() == content
     assert not disconnected
     assert not list(tmp_path.glob("*.part"))
+
+
+@pytest.mark.parametrize("filename", ["document.doc", "document.docx"])
+def test_receives_word_documents(tmp_path, filename: str) -> None:
+    content = b"word document"
+    session = OBEXObjectPushSession(KioskSettings(uploads_directory=tmp_path))
+    _connect(session)
+
+    response, saved_path, disconnected = session.process_packet(
+        _packet(0x82, _name_header(filename) + _body_header(0x49, content))
+    )
+
+    assert response[0] == 0xA0
+    assert saved_path == tmp_path / filename
+    assert saved_path.read_bytes() == content
+    assert not disconnected
 
 
 def test_sanitizes_incoming_path_and_preserves_existing_file(tmp_path) -> None:
@@ -164,11 +184,13 @@ def test_cleans_partial_file_when_atomic_publish_fails(monkeypatch, tmp_path) ->
 
 def test_lists_only_supported_documents(tmp_path) -> None:
     (tmp_path / "receipt.pdf").write_bytes(b"pdf")
+    (tmp_path / "report.doc").write_bytes(b"doc")
+    (tmp_path / "report.docx").write_bytes(b"docx")
     (tmp_path / "photo.jpg").write_bytes(b"image")
 
     documents = BluetoothRetrievalService(KioskSettings(uploads_directory=tmp_path)).list_documents()
 
-    assert [path.name for path in documents] == ["receipt.pdf"]
+    assert [path.name for path in documents] == ["receipt.pdf", "report.doc", "report.docx"]
 
 
 def test_only_configured_file_types_can_be_published(tmp_path) -> None:
@@ -203,6 +225,37 @@ def test_non_windows_receiver_reports_no_bluetooth(monkeypatch, tmp_path) -> Non
     service.start()
 
     assert service.status == NO_BLUETOOTH_STATUS
+
+
+def test_receiver_starts_off_and_returns_to_off_when_stopped(tmp_path) -> None:
+    service = BluetoothRetrievalService(KioskSettings(uploads_directory=tmp_path))
+
+    assert service.status == BLUETOOTH_STOPPED_STATUS
+
+    service.stop()
+
+    assert service.status == BLUETOOTH_STOPPED_STATUS
+
+
+def test_bridge_starts_bluetooth_receiver_on_demand(tmp_path) -> None:
+    settings = KioskSettings(
+        temp_directory=tmp_path / "session_data",
+        uploads_directory=tmp_path / "uploads",
+        payment_adapter="mock",
+        printer_adapter="mock",
+    )
+    with (
+        patch("app.ui.web_bridge.BluetoothRetrievalService.start") as start,
+        patch("app.ui.web_bridge.BluetoothRetrievalService.stop") as stop,
+    ):
+        bridge = KioskBridge(settings)
+        start.assert_not_called()
+
+        bridge.startBluetoothReceiver()
+        start.assert_called_once()
+
+        bridge.stopBluetoothReceiver()
+        stop.assert_called_once()
 
 
 def test_missing_bluetooth_radio_reports_friendly_status(monkeypatch, tmp_path) -> None:

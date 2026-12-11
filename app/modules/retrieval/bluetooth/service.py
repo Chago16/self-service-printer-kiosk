@@ -14,12 +14,13 @@ logger = logging.getLogger(__name__)
 
 NO_BLUETOOTH_STATUS = "No bluetooth detected"
 BLUETOOTH_ASSISTANCE_STATUS = "Bluetooth not turned on, ask for assistance."
+BLUETOOTH_STOPPED_STATUS = "Bluetooth receiver is off."
 
 
 class BluetoothRetrievalService:
     def __init__(self, settings: KioskSettings) -> None:
         self.settings = settings
-        self._status = "Bluetooth receiver is starting."
+        self._status = BLUETOOTH_STOPPED_STATUS
         self._status_lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -75,8 +76,14 @@ class BluetoothRetrievalService:
         shutdown = self._shutdown
         if loop and shutdown:
             loop.call_soon_threadsafe(shutdown.set)
-        if self._thread and self._thread is not threading.current_thread():
-            self._thread.join(timeout=3)
+        thread = self._thread
+        if thread and thread is not threading.current_thread():
+            thread.join(timeout=3)
+        if thread and thread.is_alive():
+            self._set_status(BLUETOOTH_ASSISTANCE_STATUS)
+            return
+        self._thread = None
+        self._set_status(BLUETOOTH_STOPPED_STATUS)
 
     def _run_server(self) -> None:
         try:

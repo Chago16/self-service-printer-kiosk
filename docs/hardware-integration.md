@@ -10,8 +10,8 @@ The default payment adapter reads the physical coin selector from the ESP32 over
 
 ## Bluetooth file reception
 
-The packaged Windows kiosk advertises an Object Push Profile (OPP) receiver while the app is running. Users can send a PDF from Android using **Share > Bluetooth** or from Windows using **Send to > Bluetooth device**. The app receives the file directly into its configured uploads folder, then displays it in the kiosk without opening the Windows Bluetooth File Transfer window.
+The packaged Windows kiosk advertises an Object Push Profile (OPP) receiver while the app is running. Users can send PDF, DOC, or DOCX files from Android using **Share > Bluetooth** or from Windows using **Send to > Bluetooth device**. The app receives the file directly into its configured uploads folder, then displays it in the kiosk without opening the Windows Bluetooth File Transfer window.
 
-Bluetooth must be enabled on the kiosk. Windows may require a one-time device pairing confirmation during setup. Only configured supported extensions (PDF by default) and files under the configured size limit are accepted. Received files are written atomically to the uploads folder, which is also used for USB documents.
+Bluetooth must be enabled on the kiosk. Windows may require a one-time device pairing confirmation during setup. Only configured supported extensions (PDF, DOC, and DOCX by default) and files under the configured size limit are accepted. Received files are written atomically to the uploads folder, which is also used for USB documents.
 
 The WinRT RFCOMM APIs require the MSIX Bluetooth capability declared in `deploy/windows/Package.appxmanifest`. The Windows build therefore produces an MSIX package rather than a standalone EXE. This does not support iPhone AirDrop or arbitrary iOS Bluetooth file sending; an iPhone workflow would need a separate local-network upload feature.

@@ -97,7 +97,6 @@ class KioskBridge(QObject):
         self._print_orientation = "portrait"
         self._print_color_mode = "color"
         self.channel.registerObject("kiosk", self)
-        self.bluetooth.start()
 
     def attach_to(self, page: object) -> None:
         page.setWebChannel(self.channel)
@@ -881,6 +880,16 @@ class KioskBridge(QObject):
 
     @Slot(result=str)
     def bluetoothStatus(self) -> str:
+        return self.bluetooth.status
+
+    @Slot(result=str)
+    def startBluetoothReceiver(self) -> str:
+        self.bluetooth.start()
+        return self.bluetooth.status
+
+    @Slot(result=str)
+    def stopBluetoothReceiver(self) -> str:
+        self.bluetooth.stop()
         return self.bluetooth.status
 
     @Slot(result=str)

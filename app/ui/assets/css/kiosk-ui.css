@@ -102,9 +102,17 @@ html, body { background: var(--c-page); }
   padding: clamp(24px, 5vw, 64px);
   background: var(--c-page);
   cursor: pointer;
+  transition: opacity 450ms ease;
   text-align: center;
 }
 .standby-screen.hidden { display: none; }
+.standby-screen.standby-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+.selection-screen.standby-wake-enter {
+  animation: standby-options-enter 450ms ease both;
+}
 .standby-content {
   display: flex;
   flex-direction: column;
@@ -853,6 +861,40 @@ select { padding-right: 10px; }
   background: none;
 }
 
+#retrieval.has-documents .screen-body {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.2fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+#retrieval.has-documents #bluetooth-panel {
+  grid-column: 1;
+  grid-row: 1;
+  justify-content: center;
+  min-height: 0;
+}
+
+#retrieval.has-documents #bluetooth-panel .step-list {
+  display: none;
+}
+
+#retrieval.has-documents #document-list {
+  grid-column: 2;
+  grid-row: 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  padding: 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+#retrieval.has-documents #status-message {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
 .bluetooth-receiver-indicator {
   display: flex;
   flex: 0 0 auto;
@@ -892,6 +934,12 @@ select { padding-right: 10px; }
 }
 .bluetooth-receiver-indicator:is([data-state="waiting"], [data-state="receiving"]) .bluetooth-signal::after {
   animation: bluetooth-wave 2.4s ease-out 1.2s infinite;
+}
+.bluetooth-device-name {
+  margin: 0;
+  color: var(--c-ink);
+  font-size: var(--font-size-h5);
+  font-weight: var(--font-weight-semibold);
 }
 .bluetooth-receiver-message {
   margin: 0;
@@ -1048,6 +1096,17 @@ select { padding-right: 10px; }
   min-height: 0;
 }
 
+.pricing-summary-layout {
+  grid-template-columns: minmax(0, 3fr) minmax(270px, 1fr);
+}
+
+.pricing-controls {
+  display: grid;
+  grid-template-rows: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: var(--gap);
+  min-height: 0;
+}
+
 .pricing-options { gap: clamp(4px, 0.8vh, 8px); overflow-y: auto; }
 .pricing-options label { display: grid; gap: 4px; margin-top: 0; }
 @media (max-height: 1000px) { .pricing-options-note { display: none; } }
@@ -1089,12 +1148,13 @@ select { padding-right: 10px; }
   background: #fff;
   box-shadow: 0 3px 14px rgba(23, 32, 51, 0.18);
 }
+.pricing-preview-stage img { height: 100%; }
 .pricing-preview-stage img.rotated { transform: rotate(90deg) scale(0.72); }
 .grayscale-preview { filter: grayscale(1); }
 
 .pricing-preview .pricing-preview-status { margin-bottom: 8px; min-height: 0; padding: 4px 12px; font-size: var(--font-size-secondary); }
 
-.pricing-page-strip { display: block; flex: 0 0 auto; max-height: 22%; margin-top: 8px; overflow: auto; }
+.pricing-page-strip { display: block; flex: 0 0 auto; max-height: 14%; margin-top: 8px; overflow: auto; }
 
 .pricing-page-card {
   display: grid;
@@ -1133,7 +1193,7 @@ select { padding-right: 10px; }
   line-height: var(--line-height-small);
 }
 
-.pricing-breakdown { gap: 0; }
+.pricing-breakdown { gap: 0; overflow-y: auto; }
 .pricing-breakdown dl { display: grid; flex: 0 0 auto; gap: 6px; margin: 0; }
 .pricing-breakdown dl div,
 .pricing-color-tiers div,
@@ -1273,7 +1333,8 @@ select { padding-right: 10px; }
 
 /* ---------- 12. Dialogs ---------- */
 .payment-eject-dialog,
-.inactivity-dialog {
+.inactivity-dialog,
+.bluetooth-received-dialog {
   width: min(580px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   padding: 0;
@@ -1285,18 +1346,24 @@ select { padding-right: 10px; }
   box-shadow: var(--shadow-pop);
 }
 .payment-eject-dialog::backdrop,
-.inactivity-dialog::backdrop { background: rgba(15, 23, 42, 0.72); }
+.inactivity-dialog::backdrop,
+.bluetooth-received-dialog::backdrop { background: rgba(15, 23, 42, 0.72); }
 
 .payment-eject-content,
-.inactivity-dialog-content { display: flex; flex-direction: column; gap: 14px; padding: clamp(20px, 3.4vh, 32px); }
+.inactivity-dialog-content,
+.bluetooth-received-content { display: flex; flex-direction: column; gap: 14px; padding: clamp(20px, 3.4vh, 32px); }
 
 .payment-eject-content h2,
-.inactivity-dialog-content h2 { margin: 0; font-size: var(--font-size-h2); }
+.inactivity-dialog-content h2,
+.bluetooth-received-content h2 { margin: 0; font-size: var(--font-size-h2); }
 .payment-eject-content p,
-.inactivity-dialog-content p { margin: 0; color: var(--c-muted); font-size: var(--font-size-body); line-height: var(--line-height-body); }
+.inactivity-dialog-content p,
+.bluetooth-received-content p { margin: 0; color: var(--c-muted); font-size: var(--font-size-body); line-height: var(--line-height-body); }
 
 .inactivity-dialog-content .inactivity-countdown { color: var(--c-danger); font-weight: var(--font-weight-semibold); }
 .inactivity-countdown strong { font-size: 1.5em; }
+.bluetooth-received-content .bluetooth-received-filename { color: var(--c-ink); font-weight: var(--font-weight-semibold); overflow-wrap: anywhere; }
+.bluetooth-received-content #bluetooth-received-countdown { color: var(--c-green-dark); font-weight: var(--font-weight-semibold); }
 .session-cleanup-status:empty { display: none; }
 .session-cleanup-status { font-size: var(--font-size-secondary); }
 
@@ -1308,6 +1375,10 @@ select { padding-right: 10px; }
 @keyframes ks-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
 @keyframes ks-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
 @keyframes bluetooth-wave { 0% { opacity: 0.55; transform: scale(0.55); } 100% { opacity: 0; transform: scale(1.45); } }
+@keyframes standby-options-enter {
+  from { opacity: 0.45; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
 @media (max-width: 1100px) {
   .kiosk-header { grid-template-columns: 1fr auto; }
@@ -1319,6 +1390,21 @@ select { padding-right: 10px; }
   .scan-layout { grid-template-columns: 1fr; }
   .scan-guide { display: none; }
   .document-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+  #retrieval.has-documents .screen-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  #retrieval.has-documents #bluetooth-panel { grid-column: 1; grid-row: 1; }
+  #retrieval.has-documents #document-list { grid-column: 1; grid-row: 2; }
+  #retrieval.has-documents #status-message { grid-column: 1; grid-row: 3; }
+  .pricing-summary-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(320px, 1fr) auto;
+  }
+  .pricing-controls { grid-template-rows: auto auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

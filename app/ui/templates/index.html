@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="../assets/css/base.css?v=ui-v1">
-  <link rel="stylesheet" href="../assets/css/kiosk-ui.css?v=ui-v3">
+  <link rel="stylesheet" href="../assets/css/kiosk-ui.css?v=ui-v11">
   <title>Printer Kiosk</title>
 </head>
 <body>
@@ -53,14 +53,14 @@
             <img src="../assets/icons/usb-svgrepo-com.svg" alt="">
           </span>
           <span class="source-title">USB drive</span>
-          <span class="source-description">Print a PDF from your USB flash drive.</span>
+          <span class="source-description">Print PDF, DOC, or DOCX files from your USB flash drive.</span>
         </button>
         <button class="source-button" data-source="bluetooth" type="button">
           <span class="source-icon" aria-hidden="true">
             <img src="../assets/icons/bluetooth-svgrepo-com.svg" alt="">
           </span>
           <span class="source-title">Bluetooth</span>
-          <span class="source-description">Send a PDF from your phone or laptop.</span>
+          <span class="source-description">Send PDF, DOC, or DOCX files from your phone or laptop.</span>
         </button>
         <button class="source-button" data-source="scan" type="button">
           <span class="source-icon" aria-hidden="true">
@@ -91,7 +91,7 @@
         <span class="screen-badge" aria-hidden="true"><img src="../assets/icons/bluetooth-svgrepo-com.svg" alt=""></span>
         <div class="screen-heading">
           <h2 id="retrieval-title">Bluetooth</h2>
-          <p>Send a PDF from your phone or laptop. Only PDF files can be printed.</p>
+          <p>Send PDF, DOC, or DOCX files from your phone or laptop.</p>
         </div>
         <button class="btn secondary-button" id="back-button" type="button" aria-label="Back to home">
           <img class="btn-icon" src="../assets/icons/home-svgrepo-com.svg" width="24" height="24" alt="">
@@ -100,17 +100,18 @@
       </header>
 
       <div class="screen-body">
-        <section class="bluetooth-panel hidden" id="bluetooth-panel" aria-label="How to send a PDF over Bluetooth">
+        <section class="bluetooth-panel hidden" id="bluetooth-panel" aria-label="How to send documents over Bluetooth">
           <ol class="step-list two-up" id="bluetooth-heading">
             <li><span>Turn on Bluetooth on your phone or computer.</span></li>
-            <li><span><strong>Android:</strong> open the PDF, then tap <strong>Share &gt; Bluetooth</strong>. <strong>Windows:</strong> right-click the PDF, then choose <strong>Send to &gt; Bluetooth device</strong>.</span></li>
+            <li><span><strong>Android:</strong> open the document, then tap <strong>Share &gt; Bluetooth</strong>. <strong>Windows:</strong> right-click the document, then choose <strong>Send to &gt; Bluetooth device</strong>.</span></li>
             <li><span>Select this kiosk and approve the transfer. The first time, Windows may ask you to confirm pairing.</span></li>
-            <li><span>Keep this screen open. Your PDF appears here when the transfer finishes.</span></li>
+            <li><span>Keep this screen open. Your file appears here when the transfer finishes.</span></li>
           </ol>
           <div class="bluetooth-receiver-indicator" id="bluetooth-receiver-indicator" data-state="starting">
             <div class="bluetooth-signal" aria-hidden="true">
               <img src="../assets/icons/bluetooth-svgrepo-com.svg" alt="">
             </div>
+            <p class="bluetooth-device-name">Send your files to the Bluetooth device named <strong>PRINTIFY</strong>.</p>
             <p class="bluetooth-receiver-message" id="bluetooth-receiver-message" role="status" aria-live="polite">
               Starting the Bluetooth receiver...
             </p>
@@ -182,7 +183,7 @@
         <span class="screen-badge" aria-hidden="true"><img src="../assets/icons/usb-svgrepo-com.svg" alt=""></span>
         <div class="screen-heading">
           <h2 id="usb-retrieval-title">Browse USB files</h2>
-          <p id="usb-description">Choose a drive to browse folders. Only PDF files can be printed.</p>
+          <p id="usb-description">Choose a drive to browse folders. PDF, DOC, and DOCX files can be printed.</p>
         </div>
         <button class="btn secondary-button" id="usb-back-button" type="button" aria-label="Back to home">
           <img class="btn-icon" src="../assets/icons/home-svgrepo-com.svg" width="24" height="24" alt="">
@@ -233,33 +234,6 @@
       <div class="screen-body">
         <p class="status-banner pricing-status" id="pricing-status" role="status" aria-live="polite"></p>
         <div class="pricing-layout pricing-summary-layout">
-          <section class="panel pricing-options" aria-labelledby="pricing-options-title">
-            <h3 id="pricing-options-title">Print options</h3>
-            <label for="pricing-page-mode">Pages</label>
-            <select id="pricing-page-mode">
-              <option value="all">All pages</option>
-              <option value="custom">Custom range</option>
-              <option value="current">Current page only</option>
-            </select>
-            <label class="hidden" id="pricing-page-range-wrap" for="pricing-page-range">
-              Page range
-              <input id="pricing-page-range" type="text" inputmode="text" placeholder="1-3, 5" autocomplete="off">
-            </label>
-            <label for="pricing-orientation">Layout</label>
-            <select id="pricing-orientation">
-              <option value="portrait">Portrait</option>
-              <option value="landscape">Landscape</option>
-            </select>
-            <label for="pricing-color-mode">Color mode</label>
-            <select id="pricing-color-mode">
-              <option value="color">Color (detected coverage)</option>
-              <option value="grayscale">Grayscale (₱2 per page)</option>
-            </select>
-            <p class="note pricing-options-note">
-              Color prices use each page's detected coverage. Grayscale applies the black-only rate to selected pages.
-            </p>
-          </section>
-
           <section class="panel pricing-preview" aria-label="Document page preview">
             <div class="pricing-toolbar pricing-preview-toolbar">
               <button class="btn secondary-button" id="pricing-previous" type="button">Previous</button>
@@ -276,26 +250,55 @@
             </p>
           </section>
 
-          <aside class="panel pricing-breakdown" aria-labelledby="pricing-breakdown-title">
-            <h3 id="pricing-breakdown-title">Estimate</h3>
-            <dl>
-              <div><dt>Active pages</dt><dd id="pricing-active-page-count">0</dd></div>
-              <div><dt>Black-only / grayscale</dt><dd id="pricing-black-page-count">0 pages</dd></div>
-              <div><dt>Colored</dt><dd id="pricing-color-page-count">0 pages</dd></div>
-              <div><dt>Black-only subtotal</dt><dd id="pricing-black-subtotal">₱0.00</dd></div>
-              <div><dt>Color subtotal</dt><dd id="pricing-color-subtotal">₱0.00</dd></div>
-            </dl>
-            <h4>Color price tiers</h4>
-            <div class="pricing-color-tiers" id="pricing-color-tiers"></div>
-            <div class="pricing-cost-row">
-              <span>Original printing cost</span>
-              <strong id="pricing-original-total">₱0.00</strong>
-            </div>
-            <div class="pricing-cost-row">
-              <span>Rounding adjustment</span>
-              <strong id="pricing-rounding-adjustment">₱0.00</strong>
-            </div>
-          </aside>
+          <div class="pricing-controls">
+            <section class="panel pricing-options" aria-labelledby="pricing-options-title">
+              <h3 id="pricing-options-title">Print options</h3>
+              <label for="pricing-page-mode">Pages</label>
+              <select id="pricing-page-mode">
+                <option value="all">All pages</option>
+                <option value="custom">Custom range</option>
+                <option value="current">Current page only</option>
+              </select>
+              <label class="hidden" id="pricing-page-range-wrap" for="pricing-page-range">
+                Page range
+                <input id="pricing-page-range" type="text" inputmode="text" placeholder="1-3, 5" autocomplete="off">
+              </label>
+              <label for="pricing-orientation">Layout</label>
+              <select id="pricing-orientation">
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+              <label for="pricing-color-mode">Color mode</label>
+              <select id="pricing-color-mode">
+                <option value="color">Color (detected coverage)</option>
+                <option value="grayscale">Grayscale (₱2 per page)</option>
+              </select>
+              <p class="note pricing-options-note">
+                Color prices use each page's detected coverage. Grayscale applies the black-only rate to selected pages.
+              </p>
+            </section>
+
+            <aside class="panel pricing-breakdown" aria-labelledby="pricing-breakdown-title">
+              <h3 id="pricing-breakdown-title">Estimate</h3>
+              <dl>
+                <div><dt>Active pages</dt><dd id="pricing-active-page-count">0</dd></div>
+                <div><dt>Black-only / grayscale</dt><dd id="pricing-black-page-count">0 pages</dd></div>
+                <div><dt>Colored</dt><dd id="pricing-color-page-count">0 pages</dd></div>
+                <div><dt>Black-only subtotal</dt><dd id="pricing-black-subtotal">₱0.00</dd></div>
+                <div><dt>Color subtotal</dt><dd id="pricing-color-subtotal">₱0.00</dd></div>
+              </dl>
+              <h4>Color price tiers</h4>
+              <div class="pricing-color-tiers" id="pricing-color-tiers"></div>
+              <div class="pricing-cost-row">
+                <span>Original printing cost</span>
+                <strong id="pricing-original-total">₱0.00</strong>
+              </div>
+              <div class="pricing-cost-row">
+                <span>Rounding adjustment</span>
+                <strong id="pricing-rounding-adjustment">₱0.00</strong>
+              </div>
+            </aside>
+          </div>
         </div>
       </div>
 
@@ -429,6 +432,28 @@
     </section>
 
     <!-- ============ DIALOGS ============ -->
+    <dialog
+      class="bluetooth-received-dialog"
+      id="bluetooth-received-dialog"
+      aria-labelledby="bluetooth-received-title"
+    >
+      <div class="bluetooth-received-content">
+        <h2 id="bluetooth-received-title">Bluetooth file received</h2>
+        <p class="bluetooth-received-filename" id="bluetooth-received-filename"></p>
+        <p id="bluetooth-received-countdown" role="status" aria-live="polite"></p>
+      </div>
+    </dialog>
+    <dialog
+      class="bluetooth-received-dialog"
+      id="bluetooth-rejected-dialog"
+      aria-labelledby="bluetooth-rejected-title"
+    >
+      <div class="bluetooth-received-content">
+        <h2 id="bluetooth-rejected-title">Unsupported file type</h2>
+        <p>This kiosk accepts PDF, DOC, and DOCX files over Bluetooth.</p>
+        <p id="bluetooth-rejected-countdown" role="status" aria-live="polite"></p>
+      </div>
+    </dialog>
     <dialog class="payment-eject-dialog" id="payment-eject-dialog" aria-labelledby="payment-eject-title">
       <div class="payment-eject-content">
         <h2 id="payment-eject-title">Payment returned</h2>
@@ -475,13 +500,13 @@
   <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
   <script src="../assets/js/webchannel.js"></script>
   <script src="../../modules/pricing/ui/summary.js"></script>
-  <script src="../../modules/retrieval/bluetooth/ui/bluetooth.js?v=ui-v2"></script>
+  <script src="../../modules/retrieval/bluetooth/ui/bluetooth.js?v=ui-v6"></script>
   <script src="../../modules/retrieval/scan/ui/scan.js"></script>
   <script src="../../modules/retrieval/usb/ui/usb.js"></script>
   <script src="../../modules/payment/ui/payment.js"></script>
   <script src="../../modules/printing/ui/printing.js"></script>
   <script src="../assets/js/router.js"></script>
-  <script src="../assets/js/inactivity.js?v=standby-v1"></script>
+  <script src="../assets/js/inactivity.js?v=standby-v3"></script>
   <script src="../assets/js/session-cleanup.js"></script>
 </body>
 </html>

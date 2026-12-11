@@ -1,5 +1,6 @@
 (() => {
   const standbyTimeoutMilliseconds = 3 * 60 * 1000;
+  const startupSplashMilliseconds = 2500;
   const idleTimeoutMilliseconds = 5 * 60 * 1000;
   const warningSeconds = 5;
   const standbyScreen = document.querySelector("#standby-screen");
@@ -9,6 +10,9 @@
   const continueButton = document.querySelector("#inactivity-continue-button");
   let idleTimer = null;
   let standbyTimer = null;
+  let startupTimer = null;
+  let standbyFadeTimer = null;
+  let selectionFadeTimer = null;
   let countdownTimer = null;
   let paymentActivityTimer = null;
   let expirationInProgress = false;
@@ -42,16 +46,58 @@
   }
 
   function standbyIsVisible() {
-    return !standbyScreen.classList.contains("hidden");
+    return !standbyScreen.classList.contains("hidden") &&
+      !standbyScreen.classList.contains("standby-fading");
   }
 
   function hideStandby() {
-    standbyScreen.classList.add("hidden");
+    if (!standbyIsVisible()) {
+      return;
+    }
+
+    if (startupTimer !== null) {
+      window.clearTimeout(startupTimer);
+      startupTimer = null;
+    }
+    clearStandbyTimer();
+    const selectionScreen = document.querySelector("#selection");
+    if (activeScreenId() !== "selection") {
+      window.kioskUI.show("selection");
+    }
+    selectionScreen.classList.remove("standby-wake-enter");
+    void selectionScreen.offsetWidth;
+    selectionScreen.classList.add("standby-wake-enter");
+    standbyScreen.classList.add("standby-fading");
     standbyScreen.setAttribute("aria-hidden", "true");
+    if (standbyFadeTimer !== null) {
+      window.clearTimeout(standbyFadeTimer);
+    }
+    if (selectionFadeTimer !== null) {
+      window.clearTimeout(selectionFadeTimer);
+    }
+    standbyFadeTimer = window.setTimeout(() => {
+      standbyScreen.classList.add("hidden");
+      standbyScreen.classList.remove("standby-fading");
+      standbyFadeTimer = null;
+    }, 450);
+    selectionFadeTimer = window.setTimeout(() => {
+      selectionScreen.classList.remove("standby-wake-enter");
+      selectionFadeTimer = null;
+    }, 500);
   }
 
   function showStandby() {
     standbyTimer = null;
+    if (standbyFadeTimer !== null) {
+      window.clearTimeout(standbyFadeTimer);
+      standbyFadeTimer = null;
+    }
+    if (selectionFadeTimer !== null) {
+      window.clearTimeout(selectionFadeTimer);
+      selectionFadeTimer = null;
+    }
+    standbyScreen.classList.remove("standby-fading");
+    document.querySelector("#selection").classList.remove("standby-wake-enter");
     standbyScreen.classList.remove("hidden");
     standbyScreen.setAttribute("aria-hidden", "false");
   }
@@ -241,4 +287,13 @@
 
   window.kioskInactivity = { screenChanged, suspend, resume };
   screenChanged(activeScreenId());
+  clearStandbyTimer();
+  showStandby();
+  startupTimer = window.setTimeout(() => {
+    startupTimer = null;
+    if (!suspended && standbyIsVisible()) {
+      hideStandby();
+      screenChanged(activeScreenId());
+    }
+  }, startupSplashMilliseconds);
 })();
