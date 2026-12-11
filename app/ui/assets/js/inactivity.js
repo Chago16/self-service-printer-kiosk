@@ -1,11 +1,14 @@
 (() => {
+  const standbyTimeoutMilliseconds = 3 * 60 * 1000;
   const idleTimeoutMilliseconds = 5 * 60 * 1000;
   const warningSeconds = 5;
+  const standbyScreen = document.querySelector("#standby-screen");
   const dialog = document.querySelector("#inactivity-dialog");
   const message = document.querySelector("#inactivity-message");
   const countdown = document.querySelector("#inactivity-countdown");
   const continueButton = document.querySelector("#inactivity-continue-button");
   let idleTimer = null;
+  let standbyTimer = null;
   let countdownTimer = null;
   let paymentActivityTimer = null;
   let expirationInProgress = false;
@@ -29,6 +32,28 @@
       window.clearTimeout(paymentActivityTimer);
       paymentActivityTimer = null;
     }
+  }
+
+  function clearStandbyTimer() {
+    if (standbyTimer !== null) {
+      window.clearTimeout(standbyTimer);
+      standbyTimer = null;
+    }
+  }
+
+  function standbyIsVisible() {
+    return !standbyScreen.classList.contains("hidden");
+  }
+
+  function hideStandby() {
+    standbyScreen.classList.add("hidden");
+    standbyScreen.setAttribute("aria-hidden", "true");
+  }
+
+  function showStandby() {
+    standbyTimer = null;
+    standbyScreen.classList.remove("hidden");
+    standbyScreen.setAttribute("aria-hidden", "false");
   }
 
   function resetCountdown() {
@@ -55,10 +80,14 @@
 
   function screenChanged(screenId) {
     clearIdleTimer();
+    clearStandbyTimer();
     resetCountdown();
     expirationInProgress = false;
     if (suspended) {
       return;
+    }
+    if (!standbyIsVisible()) {
+      standbyTimer = window.setTimeout(showStandby, standbyTimeoutMilliseconds);
     }
     if (dialog.open) {
       dialog.close();
@@ -70,9 +99,15 @@
     idleTimer = window.setTimeout(showWarning, idleTimeoutMilliseconds);
   }
 
-  function recordActivity() {
+  function recordActivity(event) {
     if (suspended || dialog.open || expirationInProgress) {
       return;
+    }
+    if (standbyIsVisible()) {
+      hideStandby();
+      if (event.type === "keydown") {
+        event.preventDefault();
+      }
     }
     screenChanged(activeScreenId());
   }
@@ -80,6 +115,7 @@
   function suspend() {
     suspended = true;
     clearIdleTimer();
+    clearStandbyTimer();
     resetCountdown();
     expirationInProgress = false;
     if (dialog.open) {
@@ -189,6 +225,7 @@
   continueButton.addEventListener("click", () => {
     dialog.close();
     continueButton.textContent = "Continue Using Kiosk";
+    hideStandby();
     screenChanged(activeScreenId());
   });
   dialog.addEventListener("cancel", (event) => {
@@ -197,7 +234,9 @@
 
   ["pointerdown", "pointermove", "keydown", "input", "change", "touchstart", "wheel"]
     .forEach((eventName) => {
-      document.addEventListener(eventName, recordActivity, { passive: true });
+      document.addEventListener(eventName, recordActivity, {
+        passive: eventName !== "keydown",
+      });
     });
 
   window.kioskInactivity = { screenChanged, suspend, resume };

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="../assets/css/base.css?v=ui-v1">
-  <link rel="stylesheet" href="../assets/css/kiosk-ui.css?v=ui-v2">
+  <link rel="stylesheet" href="../assets/css/kiosk-ui.css?v=ui-v3">
   <title>Printer Kiosk</title>
 </head>
 <body>
@@ -27,6 +27,19 @@
       </ol>
       <span class="kiosk-header-label">Self-service printing</span>
     </header>
+
+    <div class="standby-screen hidden" id="standby-screen" aria-hidden="true">
+      <div class="standby-content">
+        <span class="standby-logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" focusable="false">
+            <path d="M15 5h18v10H15zM11 15h26a4 4 0 0 1 4 4v13h-8v10H15V32H7V19a4 4 0 0 1 4-4zM16 28h16v10H16zM34 20h3" />
+          </svg>
+        </span>
+        <h1>Printify Kiosk</h1>
+        <p>Your self-service printing kiosk!</p>
+        <span class="standby-wake-hint">Touch anywhere to begin</span>
+      </div>
+    </div>
 
     <!-- ============ 1. CHOOSE A SOURCE ============ -->
     <section class="selection-screen" id="selection" aria-labelledby="selection-title">
@@ -488,7 +501,7 @@
   <script src="../../modules/payment/ui/payment.js"></script>
   <script src="../../modules/printing/ui/printing.js"></script>
   <script src="../assets/js/router.js"></script>
-  <script src="../assets/js/inactivity.js"></script>
+  <script src="../assets/js/inactivity.js?v=standby-v1"></script>
   <script src="../assets/js/session-cleanup.js"></script>
 </body>
 </html>
