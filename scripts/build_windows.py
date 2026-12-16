@@ -6,8 +6,13 @@ import subprocess
 import sys
 import tomllib
 import zlib
+
 from pathlib import Path
 from xml.sax.saxutils import escape
+
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QImage, QPainter
+from PySide6.QtSvg import QSvgRenderer
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -29,18 +34,31 @@ def _find_makeappx() -> Path:
     raise RuntimeError("MakeAppx.exe was not found. Install the Windows 10/11 SDK.")
 
 
-def _write_png(path: Path, size: int) -> None:
-    def chunk(name: bytes, data: bytes) -> bytes:
-        checksum = zlib.crc32(name + data) & 0xFFFFFFFF
-        return struct.pack(">I", len(data)) + name + data + struct.pack(">I", checksum)
+def _write_logo_png(svg_path: Path, output_path: Path, size: int) -> None:
+    renderer = QSvgRenderer(str(svg_path))
 
-    row = b"\x00" + bytes((36, 91, 128, 255)) * size
-    header = struct.pack(">2I5B", size, size, 8, 6, 0, 0, 0)
-    image = b"\x89PNG\r\n\x1a\n"
-    image += chunk(b"IHDR", header)
-    image += chunk(b"IDAT", zlib.compress(row * size))
-    image += chunk(b"IEND", b"")
-    path.write_bytes(image)
+    if not renderer.isValid():
+        raise RuntimeError(f"Invalid SVG logo: {svg_path}")
+
+    image = QImage(size, size, QImage.Format.Format_ARGB32)
+    image.fill(Qt.GlobalColor.transparent)
+
+    scaled = renderer.defaultSize().scaled(
+        size, size, Qt.AspectRatioMode.KeepAspectRatio
+    )
+
+    x = (size - scaled.width()) / 2
+    y = (size - scaled.height()) / 2
+
+    painter = QPainter(image)
+    renderer.render(
+        painter,
+        QRectF(x, y, scaled.width(), scaled.height())
+    )
+    painter.end()
+
+    if not image.save(str(output_path), "PNG"):
+        raise RuntimeError(f"Failed to save logo: {output_path}")
 
 
 def _package_version() -> str:
@@ -85,9 +103,12 @@ def _stage_package(executable_directory: Path) -> None:
 
     assets = PACKAGE_STAGE / "Assets"
     assets.mkdir()
-    _write_png(assets / "StoreLogo.png", 50)
-    _write_png(assets / "Square44x44Logo.png", 44)
-    _write_png(assets / "Square150x150Logo.png", 150)
+
+    logo = ROOT / "app" / "ui" / "assets" / "icons" / "printify-logo-6-ribbon.svg"
+
+    _write_logo_png(logo, assets / "StoreLogo.png", 50)
+    _write_logo_png(logo, assets / "Square44x44Logo.png", 44)
+    _write_logo_png(logo, assets / "Square150x150Logo.png", 150)
 
     publisher = escape(os.environ.get("KIOSK_MSIX_PUBLISHER", "CN=Self-Service-Printer-Kiosk"))
     manifest = PACKAGE_MANIFEST.read_text(encoding="utf-8")

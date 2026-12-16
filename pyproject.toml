@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "self-service-printer-kiosk"
-version = "0.1.0"
+version = "0.1.3"
 description = "Modular self-service document kiosk"
 requires-python = ">=3.11"
 dependencies = [

@@ -1,16 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_submodules
 
-hiddenimports = []
+hiddenimports = ['serial.tools.list_ports', 'serial.tools.list_ports_windows', 'serial.serialwin32']
 hiddenimports += collect_submodules('mpremote')
 hiddenimports += collect_submodules('winrt.windows.devices.bluetooth.rfcomm')
 hiddenimports += collect_submodules('winrt.windows.networking.sockets')
 hiddenimports += collect_submodules('winrt.windows.storage.streams')
-hiddenimports += [
-    'serial.serialwin32',
-    'serial.tools.list_ports',
-    'serial.tools.list_ports_windows',
-]
 
 
 a = Analysis(
