@@ -53,7 +53,7 @@
 .kiosk-brand {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 12px;
   color: var(--kiosk-ink);
 }
 

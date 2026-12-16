@@ -178,7 +178,7 @@ html, body { background: var(--c-page); }
 .kiosk-brand-mark {
   display: grid;
   flex: 0 0 auto;
-  width: calc(var(--header-h) * 0.60);
+  width: calc(var(--header-h) * 0.72);
   height: calc(var(--header-h) * 0.72);
   place-items: center;
 }
