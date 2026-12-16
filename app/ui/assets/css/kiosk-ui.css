@@ -171,18 +171,16 @@ html, body { background: var(--c-page); }
 .kiosk-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 1px;
   min-width: 0;
 }
 
 .kiosk-brand-mark {
   display: grid;
   flex: 0 0 auto;
-  width: calc(var(--header-h) * 0.72);
+  width: calc(var(--header-h) * 0.60);
   height: calc(var(--header-h) * 0.72);
   place-items: center;
-  border-radius: 12px;
-  background: var(--c-green);
 }
 
 .kiosk-brand-mark svg {
