@@ -53,7 +53,7 @@
 .kiosk-brand {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 4px;
   color: var(--kiosk-ink);
 }
 
@@ -62,23 +62,17 @@
   width: 42px;
   height: 42px;
   place-items: center;
-  border-radius: 12px;
-  background: var(--kiosk-green);
   color: #fff;
 }
 
 .kiosk-brand-mark svg {
   width: 27px;
   height: 27px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2.4;
 }
 
 .kiosk-brand-name {
   font-size: var(--font-size-h5);
+  margin-left: -2px;
   letter-spacing: -0.035em;
 }
 
