@@ -257,6 +257,104 @@ class KioskBridge(QObject):
                 self.transactions.transition(KioskState.RETRIEVAL)
             return json.dumps({"error": str(error)})
 
+    @Slot(str, result=str)
+    def openUsbBatchPricingSummary(self, paths_json: str) -> str:
+        self._close_document_preview()
+
+        session: PDFPreviewSession | None = None
+        transaction = None
+        moved_to_processing = False
+
+        try:
+            paths = json.loads(paths_json)
+
+            if (
+                not isinstance(paths, list)
+                or len(paths) < 2
+                or not all(
+                    isinstance(path, str) and path.strip()
+                    for path in paths
+                )
+            ):
+                raise ValueError(
+                    "Select at least two valid documents."
+                )
+
+            import inspect
+
+            print("========== PREVIEW DEBUG ==========")
+            print("INSTANCE:", self.document_preview)
+            print("CLASS:", type(self.document_preview))
+            print("MODULE:", type(self.document_preview).__module__)
+            print("FILE:", inspect.getfile(type(self.document_preview)))
+            print("HAS open_many:", hasattr(self.document_preview, "open_many"))
+            print("METHODS:", [
+                name for name in dir(self.document_preview)
+                if "open" in name.lower()
+            ])
+            print("===================================")
+            
+            session = self.document_preview.open_many(
+                [Path(path) for path in paths]
+            )
+
+            document_path = session.pdf_path
+
+            if self.transactions.current is None:
+                self.selection.select("usb")
+
+            transaction = self.transactions.require_active()
+
+            if transaction.state is KioskState.RETRIEVAL:
+                self.transactions.transition(
+                    KioskState.PRICE_PROCESSING
+                )
+                moved_to_processing = True
+
+            elif transaction.state is not KioskState.PRICE_PROCESSING:
+                raise ValueError(
+                    "The transaction is not ready for pricing."
+                )
+
+            result = self.pricing.analyze(
+                session.pdf_path,
+                document_path=document_path,
+            )
+
+            self._preview_session = session
+            self._preview_token = uuid.uuid4().hex
+            self._preview_source = "usb"
+
+            self._summary_pages = result.page_results
+            self._summary_source = "usb"
+            self._summary_document_path = document_path
+
+            self._set_default_print_options()
+
+            summary = self.pricing.quote(
+                self._summary_pages,
+                {
+                    page.page_number
+                    for page in self._summary_pages
+                },
+                "color",
+            )
+
+            return self._serialize_pricing_summary(summary)
+
+        except (OSError, ValueError, PDFAnalysisError) as error:
+            if session is not None:
+                session.close()
+
+            if (
+                moved_to_processing
+                and transaction is not None
+                and transaction.state is KioskState.PRICE_PROCESSING
+            ):
+                self.transactions.transition(KioskState.RETRIEVAL)
+
+            return json.dumps({"error": str(error)})
+
     def _build_pricing_summary(
         self,
         session: PDFPreviewSession,

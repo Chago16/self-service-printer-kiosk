@@ -1,3 +1,4 @@
+
 import base64
 import os
 import shutil
@@ -110,6 +111,59 @@ class USBDocumentPreviewService:
         except DocumentPreviewError:
             if temporary_directory is not None:
                 temporary_directory.cleanup()
+            raise
+
+    def open_many(self, paths: list[Path]) -> PDFPreviewSession:
+        if len(paths) < 2:
+            raise DocumentPreviewError(
+                "Select at least two documents to combine."
+            )
+
+        temporary_directory = tempfile.TemporaryDirectory(
+            prefix="kiosk-batch-"
+        )
+
+        merged_path = (
+            Path(temporary_directory.name)
+            / f"selected-documents-{len(paths)}.pdf"
+        )
+
+        merged_document = fitz.open()
+
+        try:
+            for path in paths:
+                session = self.open(Path(path))
+
+                try:
+                    merged_document.insert_pdf(session.document)
+                finally:
+                    session.close()
+
+            if merged_document.page_count == 0:
+                raise DocumentPreviewError(
+                    "The selected documents contain no pages."
+                )
+
+            merged_document.save(
+                str(merged_path),
+                garbage=4,
+                deflate=True,
+            )
+
+        except Exception:
+            merged_document.close()
+            temporary_directory.cleanup()
+            raise
+
+        merged_document.close()
+
+        try:
+            return PDFPreviewSession(
+                merged_path,
+                temporary_directory,
+            )
+        except Exception:
+            temporary_directory.cleanup()
             raise
 
     def _convert_to_pdf(self, source: Path, destination: Path) -> None:

@@ -301,31 +301,91 @@
     return request;
   }
 
-  async function open(path, name, source) {
-    const request = prepareSummary(name, source);
+  // async function open(path, name, source) {
+  //   const request = prepareSummary(name, source);
+
+  //   try {
+  //     const result = parseResult(
+  //       await kioskUI.callBridge("openPricingSummary", path, source),
+  //     );
+  //     if (request !== state.request) {
+  //       if (result.token) {
+  //         await kioskUI.callBridge("closePricingSummary", result.token);
+  //       }
+  //       return;
+  //     }
+  //     if (result.error) {
+  //       setStatus(result.error, "error");
+  //       return;
+  //     }
+  //     state.token = result.token;
+  //     documentName.textContent = result.document_name || name;
+  //     state.currentPage = 1;
+  //     renderQuote(result);
+  //     await renderCurrentPage();
+  //   } catch (error) {
+  //     if (request === state.request) {
+  //       setStatus(`Unable to prepare this document: ${String(error)}`, "error");
+  //     }
+  //   }
+  // }
+
+    async function open(path, name, source) {
+    const files = Array.isArray(path) ? path : null;
+    const isBatch = files && files.length > 1;
+
+    const singlePath = files
+      ? files[0]?.path
+      : path;
+
+    const displayName = isBatch
+      ? `${files.length} selected documents`
+      : name;
+
+    const request = prepareSummary(displayName, source);
 
     try {
-      const result = parseResult(
-        await kioskUI.callBridge("openPricingSummary", path, source),
-      );
+      const bridgeResult = isBatch
+        ? await kioskUI.callBridge(
+            "openUsbBatchPricingSummary",
+            JSON.stringify(files.map((file) => file.path)),
+          )
+        : await kioskUI.callBridge(
+            "openPricingSummary",
+            singlePath,
+            source,
+          );
+
+      const result = parseResult(bridgeResult);
+
       if (request !== state.request) {
         if (result.token) {
-          await kioskUI.callBridge("closePricingSummary", result.token);
+          await kioskUI.callBridge(
+            "closePricingSummary",
+            result.token,
+          );
         }
         return;
       }
+
       if (result.error) {
         setStatus(result.error, "error");
         return;
       }
+
       state.token = result.token;
-      documentName.textContent = result.document_name || name;
+      documentName.textContent = result.document_name || displayName;
       state.currentPage = 1;
+
       renderQuote(result);
       await renderCurrentPage();
+
     } catch (error) {
       if (request === state.request) {
-        setStatus(`Unable to prepare this document: ${String(error)}`, "error");
+        setStatus(
+          `Unable to prepare this document: ${String(error)}`,
+          "error",
+        );
       }
     }
   }

@@ -211,6 +211,17 @@
         </div>
         <p class="status-banner usb-status" id="usb-status" role="status" aria-live="polite"></p>
         <div id="usb-document-list" class="document-list"></div>
+        <div id="usb-selection-toolbar" class="usb-selection-toolbar hidden">
+  <span id="usb-selected-count">0 files selected</span>
+  <button
+    class="btn screen-primary-button"
+    id="usb-continue-button"
+    type="button"
+    disabled
+  >
+    Continue
+  </button>
+</div>
       </div>
 
       <footer class="screen-footer">
@@ -450,6 +461,12 @@
         <p id="bluetooth-received-countdown" role="status" aria-live="polite"></p>
       </div>
     </dialog>
+    <dialog id="usb-processing-dialog" class="processing-dialog">
+  <div class="processing-spinner"></div>
+  <h3>Processing your documents</h3>
+  <p>Your documents are processing, please wait.</p>
+  <small>Please do not close the kiosk.</small>
+</dialog>
     <dialog
       class="bluetooth-received-dialog"
       id="bluetooth-rejected-dialog"
